@@ -23,6 +23,7 @@ let priv = privVazio()
 let ui = { livro: false, confirmaSair: false, aviso: '', quemDia: null, focoNome: false, grupos: new Set() }
 
 try { const s = JSON.parse(localStorage.getItem(CHAVE)); if (s?.etapa) S = { ...inicial(), ...s } } catch { /* nada salvo */ }
+if (S.jogo && !S.jogo.jogadores[0].par) S = { ...S, jogo: null, relogio: null, fila: [], etapa: 'preparo' } // partida de uma versão antiga
 const salvar = () => { try { localStorage.setItem(CHAVE, JSON.stringify(S)) } catch { /* segue sem salvar */ } }
 
 // ---------- elementos ----------

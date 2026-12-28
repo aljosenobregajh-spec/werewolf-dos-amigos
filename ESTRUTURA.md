@@ -18,7 +18,7 @@ Documento de projeto. "Lobisomem" é nome provisório: nomes, textos e artes ser
 | 3º modo | **Online**, cada um no seu celular ou computador, por código de sala |
 | Partidas | De 3 a 20 jogadores, com mesa livre. Abaixo de 3 não há votação possível |
 | Custo | **Zero**, em todos os modos |
-| Primeira versão | 14 papéis; outros 16 já planejados |
+| Personagens | Os 61 do catálogo (seção 11), todos jogáveis e com gravura própria |
 | Hospedagem | GitHub Pages; o online precisa também de um servidor (seção 8) |
 
 Começar pelo solo tem um motivo: dá para jogar sem reunir 8 pessoas, e o mesmo motor de regras é reaproveitado no online.
@@ -99,7 +99,24 @@ A **aura** é o que o Vidente de Aura enxerga: boa, má ou desconhecida.
 | Bobo | Desconhecida | −2 | Vence se for **executado por votação**; a partida acaba ali |
 | Assassino em Série | Desconhecida | −6 | Mata 1 por noite; imune ao ataque dos lobos. Vence se restar só ele, ou ele e mais um |
 
+### Os outros 47
+
+As regras exatas de cada um estão em `jogo/papeis.js` e os testes, um a um, em `testes/papeis.test.js`. Adaptações nossas:
+
+- **O que atinge a noite de outra pessoa vale na noite seguinte** (Carcereiro, Lobo Pesadelo, Lobo Xamã, armadilha, bomba). Com o celular passando de mão em mão, a pessoa pode já ter jogado naquela noite.
+- **Menina:** vê dois nomes, um deles lobo; em 1 de cada 4 vezes os lobos a descobrem.
+- **Ladrão:** as duas cartas que sobram são sorteadas entre os personagens da mesa.
+- **Valentão:** a briga acontece uma vez.
+- **Seita:** converte só a vila, até cinco pessoas, e todos caem com o Líder (confirmado na wiki).
+- **Homem-Bomba, Zumbi e Bandido:** regras nossas, pois a pesquisa não confirmou as do Wolvesville.
+- **Lacaio e Feiticeira** jogam pelos lobos, mas não contam como lobos.
+- **Vitória com solitários:** enquanto uma ameaça solitária viver, nem a vila nem os lobos vencem. Assassino, Incendiário, Corruptor, Canibal, Homem-Bomba e Lobo Branco vencem com no máximo dois vivos.
+- **Vizinhos** (Raposa, Domador, Homem-Bomba) seguem a ordem em que os nomes foram postos: ponha-os na ordem da roda.
+- **Recados secretos** (casal, mordida, conversão) aparecem na próxima vez que a pessoa pega o celular.
+
 ## 5. Mesas
+
+**Mesa surpresa** troca personagens da mesa sugerida por outros do mesmo time e de força parecida.
 
 De 3 a 20 jogadores, o jogo sugere uma mesa e deixa trocar qualquer papel. As sugestões vieram de simulação entre bots e ficam em `mesaPadrao` (`jogo/motor.js`). `npm run simular` mostra as chances de cada uma.
 
@@ -113,13 +130,13 @@ Este é o ponto em que jogos de lobisomem costumam quebrar, então a ordem é fi
 
 **Noite**
 1. Fecham-se as escolhas. Mudanças posteriores são ignoradas.
-2. Bloqueios (Carcereiro, Lobo Pesadelo; segunda leva).
+2. Bloqueios escolhidos na noite anterior (Carcereiro, Lobo Pesadelo).
 3. Proteções são registradas: Médico, depois Bruxa.
 4. Investigações leem o estado do **início** da noite.
 5. Ataques: Assassino, lobos, veneno. Proteção barra os dois primeiros; o veneno ignora proteção.
-6. Conversões (Amaldiçoado; segunda leva).
+6. Conversões (Amaldiçoado, Zumbi, Bandido, Seita, Flautista).
 7. Todas as mortes acontecem juntas. Quem morreu nesta noite ainda teve sua ação válida.
-8. Mortes em cadeia: Caçador (na segunda leva, casal e Lobo Júnior), até não haver novas.
+8. Mortes em cadeia: Caçador, Lobo Júnior, casal, Seita, até não haver novas.
 9. O revivido pelo Médium volta.
 10. Verifica-se a vitória.
 
@@ -157,6 +174,8 @@ Bots não entendem texto livre com confiança. Por isso a conversa usa **falas p
 lobisomem/
 ├── jogo/
 │   ├── motor.js     regras puras, sem tela nem rede
+│   ├── papeis.js    os 61 personagens
+│   ├── textos.js    perguntas, recados e notícias
 │   ├── bots.js      decisões, usando apenas a visão do jogador
 │   ├── index.html, app.js, estilo.css   o jogo: um celular só
 │   ├── solo.html, solo.js               protótipo contra bots
@@ -200,7 +219,7 @@ No online as telas são as mesmas, sem a passagem: cada um vê a sua no próprio
 
 **Abas durante o dia:** Discussão, Votação e Papéis (consulta das regras de cada personagem).
 
-**Visual:** folheto de xilogravura alemã de 1500 (opção A; as três avaliadas estão em `design/opcoes.png`). Preto sobre papel, vermelho e ocre carimbados. As gravuras dos 14 papéis são geradas por `design/personagens.py`, `xilo.py` e `xilo2.py`.
+**Visual:** folheto de xilogravura alemã de 1500 (opção A; as três avaliadas estão em `design/opcoes.png`). Preto sobre papel, vermelho e ocre carimbados. As 61 cartas têm o mesmo tamanho (780×560) e são geradas por `design/personagens.py`, `personagens2.py` e `xilo.py`; a vila, por `xilo2.py`.
 
 **Cuidados com o segredo**
 - Toda carta tem o mesmo formato e a mesma cor, para não ser reconhecida de longe.
@@ -216,11 +235,11 @@ No online as telas são as mesmas, sem a passagem: cada um vê a sua no próprio
 | 2. Um celular só | Partida completa, com o visual definitivo | **Pronto para testar com pessoas** |
 | 3. Online | Salas por código, reconexão, bots nas vagas | A fazer |
 | 4. Instalação | Ícone na tela inicial e uso offline | A fazer |
-| 5. Segunda leva | Mais 16 papéis | A fazer |
+| 5. Todos os personagens | Os outros 47 papéis, com gravura e regras | **Pronto** |
 
 ## 11. Catálogo de papéis pesquisados
 
-**Leva:** 1 = primeira versão; 2 = etapa 5; – = futuro ou fora. O catálogo reúne os principais papéis, não todos: o Wolvesville sozinho anuncia mais de 100.
+**Leva:** ordem em que foram planejados; hoje todos estão no jogo. O catálogo reúne os principais papéis, não todos: o Wolvesville sozinho anuncia mais de 100.
 
 ### Vila
 

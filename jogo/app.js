@@ -1,5 +1,6 @@
 // Jogo presencial: um celular só, passado de mão em mão. Sem bots; a conversa é de viva voz.
-import { PAPEIS, OBJETIVO, MIN_JOGADORES, MAX_JOGADORES, MESA_PEQUENA, mesaPadrao, problemasDaMesa, criarPartida, aplicar, visao, vivos, ehLobo, pesoDoVoto } from './motor.js'
+import { PAPEIS, objetivo, MIN_JOGADORES, MAX_JOGADORES, MESA_PEQUENA, mesaPadrao, mesaSurpresa, problemasDaMesa, criarPartida, aplicar, visao, vivos, ehLobo, ehMatilha, pesoDoVoto, podeVotar } from './motor.js'
+import { ACOES, recado, publico, cronica } from './textos.js'
 
 const CHAVE = 'lobisomem-mesa-1'
 const AURAS = { boa: 'boa', ma: 'má', desconhecida: 'desconhecida' }
@@ -17,8 +18,9 @@ const inicial = () => ({
 })
 let S = inicial()
 // nunca salvo: ao recarregar, a tela volta sempre para "passe o celular"
-let priv = { aberto: false, acao: null, alvo: null, visto: null }
-let ui = { livro: false, confirmaSair: false, aviso: '', quemDia: null, focoNome: false }
+const privVazio = () => ({ aberto: false, alvo: undefined, visto: null, lido: false, feitas: [], carta: null })
+let priv = privVazio()
+let ui = { livro: false, confirmaSair: false, aviso: '', quemDia: null, focoNome: false, grupos: new Set() }
 
 try { const s = JSON.parse(localStorage.getItem(CHAVE)); if (s?.etapa) S = { ...inicial(), ...s } } catch { /* nada salvo */ }
 const salvar = () => { try { localStorage.setItem(CHAVE, JSON.stringify(S)) } catch { /* segue sem salvar */ } }
@@ -35,16 +37,26 @@ function h(tag, props = {}, ...filhos) {
 const b = (texto, onclick, classe = '', extra = {}) => h(`button.b${classe && '.' + classe}`, { type: 'button', onclick, ...extra }, texto)
 const p = (texto, classe = '') => h(classe ? `p.${classe}` : 'p', {}, texto)
 const img = (arquivo, alt, classe) => h(`div.gravura.${classe}`, {}, h('img', { src: `arte/${arquivo}.png`, alt }))
-const carta = (id, alt = '') => h(`div.gravura.carta${ehLobo(id) ? '.lobos' : ''}`, {}, h('img', { src: `arte/${id}.png`, alt }))
+const RETRATO_DE_LOBO = ['lobo', 'loboAlfa', 'loboVidente', 'loboBranco']
+const carta = (id, alt = '') => h(`div.gravura.carta${RETRATO_DE_LOBO.includes(id) ? '.lobos' : ''}`, {}, h('img', { src: `arte/${id}.png`, alt }))
 const svg = texto => { const t = document.createElement('template'); t.innerHTML = texto; return t.content.firstElementChild }
 const cruz = () => svg('<svg class="cruz" viewBox="0 0 44 40" aria-hidden="true"><path d="M4 6 Q8 2 12 6 Q22 16 38 33 Q41 37 36 38 Q31 38 27 32 Q16 18 4 6Z"/><path d="M39 3 Q42 6 38 10 Q24 22 10 37 Q6 40 4 35 Q4 31 9 27 Q22 16 34 3 Q37 0 39 3Z"/></svg>')
 const nome = id => S.jogo.jogadores[id].nome
 const juntar = l => l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} e ${l.at(-1)}`
 const ordinal = (n, letra) => ORD[n] ? ORD[n] + letra : `${n}${letra === 'a' ? 'ª' : 'º'}`
 
-/** Lista de nomes para escolher um. */
-const escolha = (ids, atual, mudar) => h('div.lista', {}, ids.map(id => h('button.linha', { type: 'button', 'aria-pressed': String(atual === id), onclick: () => mudar(atual === id ? null : id) },
-  h('span', {}, nome(id)), atual === id ? cruz() : h('span.caixinha', { 'aria-hidden': 'true' }))))
+/** Lista de nomes para escolher `max` pessoas. `atual`: id, lista ou null. */
+const escolha = (ids, atual, mudar, max = 1) => {
+  const l = [atual ?? []].flat()
+  const tocar = id => {
+    if (max === 1) return mudar(l.includes(id) ? null : id)
+    const novo = l.includes(id) ? l.filter(x => x !== id) : [...l, id].slice(-max)
+    mudar(novo.length ? novo : null)
+  }
+  return h('div.lista', {}, ids.map(id => h('button.linha', { type: 'button', 'aria-pressed': String(l.includes(id)), onclick: () => tocar(id) },
+    h('span', {}, nome(id)), l.includes(id) ? cruz() : h('span.caixinha', { 'aria-hidden': 'true' }))))
+}
+const nomes = x => juntar([x].flat().map(nome))
 
 // ---------- mudança de etapa ----------
 function ir(etapa, fila) {
@@ -54,7 +66,7 @@ function ir(etapa, fila) {
   ui.aviso = ''; ui.livro = false; ui.confirmaSair = false; ui.quemDia = null
   desenhar(true)
 }
-const fecharPrivado = () => { priv = { aberto: false, acao: null, alvo: null, visto: null } }
+const fecharPrivado = () => { priv = privVazio() }
 const agir = acao => { S.jogo = aplicar(S.jogo, acao) }
 const idsVivos = () => vivos(S.jogo).map(j => j.id)
 
@@ -67,6 +79,7 @@ function proximo(aoFim) {
 function comecar() {
   S.jogo = criarPartida({ nomes: S.nomes, papeis: papeisDaMesa(), semente: crypto.getRandomValues(new Uint32Array(1))[0], verNaHora: true })
   S.noticia = ''
+  aquecer()
   ir('papeis', S.jogo.jogadores.map(j => j.id))
 }
 const anoitecer = () => ir('noite', idsVivos())
@@ -77,14 +90,15 @@ function abrirConversa() {
   S.relogio = { total: S.minutos * 60, resta: S.minutos * 60, fim: Date.now() + S.minutos * 60000 }
   ir('discussao')
 }
-function abrirVotacao() { S.relogio = null; agir({ tipo: 'avancar' }); ir('votacao', idsVivos()) }
+function abrirVotacao() { S.relogio = null; agir({ tipo: 'avancar' }); ir('votacao', vivos(S.jogo).filter(j => podeVotar(S.jogo, j)).map(j => j.id)); if (!S.fila.length) apurar() }
 function apurar() { agir({ tipo: 'avancar' }); ir('sentenca') }
 
 // ---------- preparação ----------
+const GRUPOS = [['Vila', 'vila'], ['Lobos', 'lobos'], ['Solitários', 'solo']].map(([t, time]) => [t, Object.keys(PAPEIS).filter(id => PAPEIS[id].time === time)])
 const papeisDaMesa = () => S.livre ? S.papeis : S.nomes.length >= MIN_JOGADORES ? mesaPadrao(S.nomes.length) : []
 
 function telaInicio() {
-  return [img('lobo', 'Xilogravura de um lobo diante da lua cheia', 'capa'), h('div.corpo', {},
+  return [img('capa', 'Xilogravura de um lobo diante da lua cheia', 'capa'), h('div.corpo', {},
     h('h1.grito', { style: 'font-size:min(19vw,86px)' }, 'Lobisomem'),
     p('De dia, a vila conversa e condena. De noite, os lobos escolhem. Um celular basta para a mesa toda.'),
     h('div.fim', {}, b(S.nomes.length ? 'Montar a mesa' : 'Reunir a vila', () => ir('preparo'), 'cheio'), b('Conhecer os personagens', () => { ui.livro = true; desenhar(true) })))]
@@ -120,12 +134,15 @@ function telaPreparo() {
     n >= MIN_JOGADORES && [
       h('h2', { style: 'margin-top:14px' }, `Personagens (${papeis.length} de ${n})`),
       p(S.livre ? 'Para trocar, tire um e ponha outro.' : 'Esta é a mesa sugerida para vocês. Para trocar, tire um e ponha outro.'),
-      (S.livre || dif > 0) && h('div.dupla', {}, dif > 0 && b('Completar com Aldeões', () => mudar([...papeis, ...Array(dif).fill('aldeao')])), S.livre && b('Voltar à sugerida', () => { S.livre = false; desenhar() })),
-      h('div', {}, Object.keys(PAPEIS).map(id => h('div.papelRow', {},
-        h('span', {}, PAPEIS[id].nome, h('small', {}, textoPapel(id))),
-        h('button.passo', { type: 'button', 'aria-label': `Tirar ${PAPEIS[id].nome}`, disabled: !qtd(id), onclick: () => { const l = [...papeis]; l.splice(l.indexOf(id), 1); mudar(l) } }, '−'),
-        h('b', {}, String(qtd(id))),
-        h('button.passo', { type: 'button', 'aria-label': `Pôr ${PAPEIS[id].nome}`, disabled: dif <= 0, onclick: () => { if (papeis.length < n) mudar([...papeis, id]) } }, '+')))),
+      h('div.dupla', {}, b('Mesa surpresa', () => mudar(mesaSurpresa(n, crypto.getRandomValues(new Uint32Array(1))[0])))), (S.livre || dif > 0) && h('div.dupla', {}, dif > 0 && b('Completar com Aldeões', () => mudar([...papeis, ...Array(dif).fill('aldeao')])), S.livre && b('Voltar à sugerida', () => { S.livre = false; desenhar() })),
+      papeis.length > 0 && p(`Na mesa: ${juntar([...new Set(papeis)].map(id => PAPEIS[id].nome + (qtd(id) > 1 ? ` × ${qtd(id)}` : '')))}.`, 'duplo'),
+      GRUPOS.map(([titulo, ids]) => h('details.grupo', { open: ui.grupos.has(titulo), ontoggle: ev => { ev.target.open ? ui.grupos.add(titulo) : ui.grupos.delete(titulo) } },
+        h('summary', {}, h('span', {}, titulo), h('small', {}, `${papeis.filter(x => ids.includes(x)).length} na mesa, ${ids.length} para escolher`)),
+        ids.map(id => h('div.papelRow', {},
+          h('span', {}, PAPEIS[id].nome, h('small', {}, textoPapel(id))),
+          h('button.passo', { type: 'button', 'aria-label': `Tirar ${PAPEIS[id].nome}`, disabled: !qtd(id), onclick: () => { const l = [...papeis]; l.splice(l.indexOf(id), 1); mudar(l) } }, '−'),
+          h('b', {}, String(qtd(id))),
+          h('button.passo', { type: 'button', 'aria-label': `Pôr ${PAPEIS[id].nome}`, disabled: dif <= 0, onclick: () => { if (papeis.length < n) mudar([...papeis, id]) } }, '+'))))),
     ],
     h('div.fim', {}, problemas.map(x => p(x, 'it')), b('Sortear os papéis', comecar, 'sangue', { disabled: problemas.length > 0 }), b('Voltar', () => ir('inicio'))))]
 }
@@ -136,107 +153,135 @@ function telaPasse(id, motivo, textoBotao) {
     b(textoBotao ?? `Sou ${nome(id)}, estou só`, () => { priv.aberto = true; desenhar(true) }, 'cheio', { style: 'margin-top:20px;min-height:64px' }))]
 }
 
+/** O que a pessoa sabe sobre os outros, por causa do papel ou do que lhe aconteceu. */
+function lacos(v) {
+  const l = [], outros = v.jogadores.filter(j => j.id !== v.eu && j.papel && (!j.publico || ehMatilha(j.papel)))
+  const lista = outros.filter(j => j.vivo).map(j => `${j.nome} (${PAPEIS[j.papel].nome})`)
+  if (ehMatilha(v.papel)) { const m = v.jogadores.filter(j => j.id !== v.eu && j.vivo && ehMatilha(j.papel)); l.push(m.length ? `Caçam com você: ${juntar(m.map(j => `${j.nome} (${PAPEIS[j.papel].nome})`))}.` : 'Você caça sem companhia.') }
+  else if (v.papel === 'lacaio') l.push(lista.length ? `Os lobos são: ${juntar(lista)}. Eles não sabem quem você é.` : 'Não há lobos vivos.')
+  else if (['macom', 'bandido', 'zumbi'].includes(v.papel) && lista.length) l.push(`Com você: ${juntar(lista)}.`)
+  if (v.par.length) l.push(`Seu par é ${nomes(v.par)}. Se um morrer, o outro morre junto.`)
+  if (v.papel === 'recompensas' && v.presa !== null) l.push(`Seu alvo é ${nome(v.presa)}.`)
+  if (v.papel === 'crianca' && v.modelo !== null) l.push(`Seu modelo é ${nome(v.modelo)}.`)
+  if (v.seita.length) l.push(`Da sua Seita: ${nomes(v.seita)}.`)
+  if (v.lider !== null) l.push(`Você é da Seita de ${nome(v.lider)}. Se o Líder morrer, você morre junto.`)
+  if (v.encantados.length) l.push(`Já encantados: ${nomes(v.encantados)}.`)
+  if (v.oleo.length) l.push(`Já encharcados: ${nomes(v.oleo)}.`)
+  if (v.armadilha !== null) l.push(`Sua armadilha está com ${nome(v.armadilha)}.`)
+  if (v.bomba !== null) l.push(`Sua bomba está com ${nome(v.bomba)}.`)
+  if (v.papel === 'canibal') l.push(`Fome: ${v.recursos.fome}.`)
+  if (v.papel === 'loboPesadelo') l.push(`Pesadelos que restam: ${v.recursos.pesadelos}.`)
+  if (v.papel === 'atirador') l.push(`Flechas: ${v.recursos.flechas}.`)
+  if (v.papel === 'bruxa') l.push(`Resta: ${juntar([v.recursos.pocao && 'a poção', v.recursos.veneno && 'o veneno'].filter(Boolean)) || 'nada'}.`)
+  if (v.semPoder) l.push('O Ancião foi morto pela vila: seu poder acabou.')
+  return l
+}
+/** Avisos secretos recebidos desde a noite anterior. */
+function recados(v) {
+  return v.eventos.filter(x => x.para && x.dia >= v.dia - (v.fase === 'noite' ? 1 : 0)).map(x => recado(x, v, nomes)).filter(Boolean)
+}
+
 function telaPapel() {
   const id = S.fila[S.i]
   if (!priv.aberto) return telaPasse(id, 'Ninguém mais pode olhar a tela. Aqui está o seu papel.')
   const v = visao(S.jogo, id), pap = PAPEIS[v.papel]
-  const bando = v.jogadores.filter(j => j.id !== id && ehLobo(v.papel) && ehLobo(j.papel))
   return [carta(v.papel), h('div.corpo', {},
     h('div', {}, p(`${v.nome}, esta é a sua sorte:`, 'it'), h('h1.grito', { style: 'font-size:min(16vw,68px)' }, pap.nome)),
-    p(textoPapel(v.papel)), OBJETIVO[pap.time] && p(OBJETIVO[pap.time]),
-    ehLobo(v.papel) && p(bando.length ? `Caçam com você: ${juntar(bando.map(j => `${j.nome} (${PAPEIS[j.papel].nome})`))}.` : 'Você caça sem companhia.', 'duplo'),
+    p(textoPapel(v.papel)), objetivo(v.papel) && p(objetivo(v.papel)),
+    lacos(v).map(t => p(t, 'duplo')),
     h('div.fim', {}, b('Já vi. Esconder e passar', () => proximo(anoitecer), 'cheio')))]
 }
 
 // ---------- noite ----------
-const VERBO = {
-  ver: ['Quem você quer desvendar?', 'Olhar'], proteger: ['Quem você protege esta noite?', 'Proteger'],
-  pocao: ['Quem recebe a poção de proteção?', 'Dar a poção a'], veneno: ['Quem bebe o veneno?', 'Envenenar'],
-  reviver: ['Quem volta à vida?', 'Reviver'], atacar: ['Quem a alcateia ataca?', 'Atacar'], matar: ['Quem você mata esta noite?', 'Matar'],
-  marcar: ['Quem morre junto, se você morrer?', 'Marcar'], atirar: ['Em quem você atira?', 'Atirar em'],
-}
-const ROTULO = { pocao: 'Poção', veneno: 'Veneno', renunciar: 'Virar Lobisomem', ver: 'Olhar um papel' }
-
 function telaNoite() {
   const id = S.fila[S.i], ultimo = S.i === S.fila.length - 1
   if (!priv.aberto) return telaPasse(id, S.i === 0 ? 'A vila dorme. Cada um pega o celular na sua vez, tenha poder ou não.' : 'Olhos fechados, os outros.')
   const v = visao(S.jogo, id)
   const passar = () => proximo(amanhecer)
-  if (S.jogo.noite[id]?.ver !== undefined) priv.visto ??= v.eventos.findLast(x => x.tipo === 'visao' && x.de === id) // recarregou depois de olhar
-  const botaoPassar = texto => b(ultimo ? `${texto}. Amanhece` : `${texto} e passar`, passar, 'cheio')
-  const topo = h('div.faixa', {}, p(`${v.nome}, ${PAPEIS[v.papel].nome}`, 'it'), h('h1', { style: 'font-size:42px' }, priv.visto ? 'Você viu' : `${ordinal(S.jogo.dia, 'a')} noite`))
+  // passos: uma tela por escolha; as alternativas aparecem como botão dentro do passo principal
+  const alternativa = { renunciar: 'ver', incendiar: 'encharcar' }
+  const tem = t => v.acoes.some(a => a.tipo === t)
+  const faltam = feitas => v.acoes.filter(a => !feitas.includes(a.tipo) && !(alternativa[a.tipo] && tem(alternativa[a.tipo])))
+  const seguir = tipo => {
+    const novo = [...priv.feitas, tipo]
+    const resta = visao(S.jogo, id).acoes.filter(a => !novo.includes(a.tipo) && !Object.keys(alternativa).includes(a.tipo))
+    if (!resta.length) return passar()
+    priv.feitas = novo; priv.alvo = undefined
+    desenhar(true)
+  }
+  const topo = titulo => h('div.faixa', {}, p(`${v.nome}, ${PAPEIS[v.papel].nome}`, 'it'), h('h1', { style: 'font-size:42px' }, titulo))
 
-  if (priv.visto) return [topo, priv.visto.papel && carta(priv.visto.papel), h('div.corpo', {},
-    p(`${nome(priv.visto.alvo)} ${priv.visto.papel ? 'é' : 'tem aura'}`, 'it'), h('h1.grito', {}, priv.visto.papel ? PAPEIS[priv.visto.papel].nome : AURAS[priv.visto.aura]),
-    priv.visto.aura && p({ boa: 'É alguém da vila.', ma: 'É lobo.', desconhecida: 'Pode ser Bruxa, Médium, Pistoleiro, Lobo Alfa, Bobo ou Assassino.' }[priv.visto.aura]),
-    h('div.fim', {}, botaoPassar('Esconder')))]
+  // resposta de uma investigação (reaparece se a página recarregar)
+  const RESPOSTAS = ['visao', 'comparou', 'farejou', 'espiou', 'procurou']
+  if (!priv.lido && ['ver', 'comparar', 'farejar', 'espiar', 'procurar'].some(t => S.jogo.noite[id]?.[t] !== undefined)) priv.visto ??= v.eventos.findLast(x => RESPOSTAS.includes(x.tipo) && x.de === id && x.dia === v.dia)
+  if (priv.visto) {
+    const x = priv.visto, mais = faltam(priv.feitas).length > 0
+    return [topo('Você viu'), x.papel && carta(x.papel), h('div.corpo', {}, resposta(x),
+      h('div.fim', {}, b(mais ? 'Continuar' : ultimo ? 'Esconder. Amanhece' : 'Esconder e passar', () => { priv.visto = null; priv.lido = true; mais ? desenhar(true) : passar() }, 'cheio')))]
+  }
+  // o Ladrão e o Cão-Lobo veem a carta nova antes de seguir
+  if (priv.carta) return [topo('Sua nova sorte'), carta(priv.carta), h('div.corpo', {}, h('h1.grito', {}, PAPEIS[priv.carta].nome), p(textoPapel(priv.carta)), objetivo(priv.carta) && p(objetivo(priv.carta)), lacos(v).map(t => p(t, 'duplo')),
+    h('div.fim', {}, b('Continuar', () => { priv.carta = null; desenhar(true) }, 'cheio')))]
 
-  const linhas = [topo]
-  const corpo = h('div.corpo')
-  linhas.push(corpo)
-  if (ehLobo(v.papel)) {
-    const bando = v.jogadores.filter(j => j.id !== id && j.vivo && ehLobo(j.papel))
-    if (bando.length) corpo.append(p(`Alcateia: ${juntar(bando.map(j => j.nome))}.`))
+  const corpo = h('div.corpo'), linhas = [topo(`${ordinal(S.jogo.dia, 'a')} noite`), corpo]
+  const passos = faltam(priv.feitas), a = passos[0]
+  if (!priv.feitas.length) {
+    corpo.append(...recados(v).map(t => p(t, 'aviso')), ...lacos(v).map(t => p(t)))
     const votos = Object.entries(v.votosLobos).filter(([l]) => +l !== id)
-    if (votos.length) corpo.append(p(votos.map(([l, a]) => `${nome(l)} quer atacar ${nome(a)}.`).join(' '), 'aviso'))
-    for (const x of v.eventos.filter(x => x.tipo === 'visao' && x.de !== id && x.dia === v.dia)) corpo.append(p(`${nome(x.de)} viu que ${nome(x.alvo)} é ${PAPEIS[x.papel].nome}.`, 'aviso'))
+    if (votos.length) corpo.append(p(votos.map(([l, x]) => `${nome(l)} escolheu ${nome(x)}.`).join(' '), 'aviso'))
+    if (v.lobosDoentes) corpo.append(p('A alcateia passou mal com o Doente e não ataca esta noite.', 'aviso'))
+    if (ehLobo(v.papel) && v.dia === 1 && v.jogadores.length <= MESA_PEQUENA) corpo.append(p('Numa mesa tão pequena, ninguém ataca na primeira noite.'))
   }
-  const falhou = v.eventos.find(x => x.tipo === 'ataqueFalhou' && x.dia === v.dia - 1)
-  if (falhou) corpo.append(p(`Na noite passada, o ataque a ${nome(falhou.alvo)} falhou.`))
-  if (v.papel === 'bruxa') corpo.append(p(`Resta: ${juntar([v.recursos.pocao && 'a poção', v.recursos.veneno && 'o veneno'].filter(Boolean)) || 'nada'}.`))
-  if (ehLobo(v.papel) && v.dia === 1 && v.jogadores.length <= MESA_PEQUENA) corpo.append(p('Numa mesa tão pequena, ninguém ataca na primeira noite.'))
-
-  const acoes = v.acoes
-  if (!acoes.length) { // todos tocam na tela, para o tempo não entregar quem tem poder
-    corpo.append(p('Você não tem o que fazer agora. Toque num nome qualquer, para ninguém perceber pelo tempo.'),
+  if (!a) { // todos tocam na tela, para o tempo não entregar quem tem poder
+    corpo.append(p(v.bloqueio === 'preso' ? 'Você está preso esta noite: não age, e ninguém pode atacar você.' : v.bloqueio ? 'Um pesadelo prende você na cama: esta noite você não age.' : 'Você não tem o que fazer agora.'),
+      p('Toque num nome qualquer, para ninguém perceber pelo tempo.'),
       escolha(idsVivos().filter(x => x !== id), priv.alvo, x => { priv.alvo = x; desenhar() }),
-      h('div.fim', {}, b(ultimo ? 'Pronto. Amanhece' : 'Pronto, esconder e passar', passar, 'cheio', { disabled: priv.alvo === null })))
+      h('div.fim', {}, b(ultimo ? 'Pronto. Amanhece' : 'Pronto, esconder e passar', passar, 'cheio', { disabled: priv.alvo == null })))
     return linhas
   }
-  if (acoes.length > 1) {
-    priv.acao ??= acoes[0].tipo
-    corpo.append(h('div.dupla', {}, acoes.map(a => b(ROTULO[a.tipo] ?? a.rotulo, () => { priv.acao = a.tipo; priv.alvo = v.escolhas[a.tipo] ?? null; desenhar() }, priv.acao === a.tipo ? 'cheio' : '', { 'aria-pressed': String(priv.acao === a.tipo) }))))
+
+  const T = ACOES[a.tipo], fim = h('div.fim')
+  corpo.append(h('h2', {}, T.pergunta), T.nota && p(T.nota))
+  if (!T.nota) corpo.lastChild.remove()
+  const executar = (acao, alvo) => {
+    agir({ tipo: 'agir', jogador: id, acao, alvo })
+    if (['roubar', 'caminho', 'renunciar'].includes(acao)) { priv = { ...privVazio(), aberto: true, carta: visao(S.jogo, id).papel }; return desenhar(true) }
+    const x = visao(S.jogo, id).eventos.findLast(x => RESPOSTAS.includes(x.tipo) && x.de === id && x.dia === v.dia)
+    if (['ver', 'comparar', 'farejar', 'espiar', 'procurar'].includes(acao) && x) { priv.visto = x; priv.feitas = [...priv.feitas, acao]; return desenhar(true) }
+    seguir(a.tipo)
   }
-  const a = acoes.find(x => x.tipo === priv.acao) ?? acoes[0]
-  if (a.tipo === 'renunciar') {
-    corpo.append(p('Você deixa de ver papéis para sempre e passa a votar no ataque, já nesta noite.'),
-      h('div.fim', {}, b('Virar Lobisomem', () => { agir({ tipo: 'agir', jogador: id, acao: 'renunciar' }); priv.acao = null; priv.alvo = null; desenhar(true) }, 'sangue')))
-    return linhas
+  const pular = texto => b(texto, () => { agir({ tipo: 'agir', jogador: id, acao: a.tipo, alvo: a.alvos || a.opcoes ? null : false }); seguir(a.tipo) })
+  if (a.opcoes) {
+    corpo.append(...a.opcoes.map(o => h('div.item', {}, h('h2', { style: 'font-size:27px' }, PAPEIS[o].nome), p(textoPapel(o)), b(`${T.verbo} ${PAPEIS[o].nome}`, () => executar(a.tipo, o), 'sangue'))))
+    fim.append(pular(T.pular))
+  } else if (!a.alvos) fim.append(b(T.verbo, () => executar(a.tipo), 'sangue'), pular(T.pular ?? 'Agora não'))
+  else {
+    const guardado = a.tipo === 'marcar' ? v.recursos.marcado : a.tipo === 'mirar' ? v.recursos.mira : a.tipo === 'armar' ? v.armadilha : v.escolhas[a.tipo] ?? null
+    if (priv.alvo === undefined) priv.alvo = a.alvos.includes(guardado) || Array.isArray(guardado) ? guardado : null
+    const alvo = priv.alvo, falta = alvo === null ? (a.min ?? 1) : (a.min ?? 1) - [alvo].flat().length
+    corpo.append(escolha(a.alvos, alvo, x => { priv.alvo = x; desenhar() }, a.n ?? 1))
+    if (alvo !== null && falta > 0) fim.append(b('Escolha mais um nome', () => {}, '', { disabled: true }))
+    else if (alvo !== null) fim.append(b(`${T.verbo} ${nomes(alvo)}`, () => executar(a.tipo, alvo), 'sangue'))
+    if (alvo === null || falta > 0) fim.append(pular(T.pular ?? 'Não usar o poder'))
+    for (const [alt, pai] of Object.entries(alternativa)) if (pai === a.tipo && tem(alt)) fim.append(p(ACOES[alt].nota, 'segredo'), b(ACOES[alt].verbo, () => executar(alt)))
   }
-  const marcado = a.tipo === 'marcar' ? v.recursos.marcado : null
-  const alvo = priv.alvo ?? (a.alvos.includes(marcado) ? marcado : null)
-  const feitas = acoes.filter(x => x.tipo !== a.tipo && v.escolhas[x.tipo] !== undefined)
-  corpo.append(h('h2', {}, VERBO[a.tipo][0]), escolha(a.alvos, alvo, x => { priv.alvo = x; desenhar() }))
-  const executar = () => {
-    if (alvo !== null) agir({ tipo: 'agir', jogador: id, acao: a.tipo, alvo })
-    if (a.tipo === 'ver' && alvo !== null) { priv.visto = visao(S.jogo, id).eventos.findLast(x => x.tipo === 'visao' && x.de === id); desenhar(true) } else passar()
-  }
-  const rodape = h('div.fim')
-  if (feitas.length) rodape.append(p(`Já escolhido: ${feitas.map(x => `${ROTULO[x.tipo].toLowerCase()} para ${nome(v.escolhas[x.tipo])}`).join(', ')}.`))
-  if (acoes.length > 1 && a.tipo !== 'ver' && alvo !== null && v.escolhas[a.tipo] !== alvo) {
-    rodape.append(b(`Guardar escolha: ${nome(alvo)}`, () => { agir({ tipo: 'agir', jogador: id, acao: a.tipo, alvo }); desenhar() }))
-  }
-  rodape.append(alvo !== null ? b(`${VERBO[a.tipo][1]} ${nome(alvo)}`, executar, 'sangue')
-    : b(feitas.length ? 'Esconder e passar' : a.tipo === 'atacar' ? 'Não escolher ninguém' : 'Não usar o poder', () => {
-      if (v.escolhas[a.tipo] !== undefined || marcado != null) agir({ tipo: 'agir', jogador: id, acao: a.tipo, alvo: null })
-      passar()
-    }))
-  corpo.append(rodape)
+  if (passos.length > 1) fim.append(p(`Depois desta, ${passos.length === 2 ? 'mais uma escolha' : `mais ${passos.length - 1} escolhas`}.`, 'segredo'))
+  corpo.append(fim)
   return linhas
+}
+
+function resposta(x) {
+  if (x.tipo === 'visao') return [p(`${nome(x.alvo)} ${x.papel ? 'é' : 'tem aura'}`, 'it'), h('h1.grito', {}, x.papel ? PAPEIS[x.papel].nome : AURAS[x.aura]),
+    x.aura && p({ boa: 'Parece ser alguém da vila.', ma: 'Parece ser lobo.', desconhecida: 'Pode ser de qualquer lado: vila com poder forte, Lobo Alfa ou solitário.' }[x.aura])]
+  if (x.tipo === 'comparou') return [p(nomes(x.alvos), 'it'), h('h1.grito', {}, x.mesmo ? 'São do mesmo time' : 'São de times diferentes')]
+  if (x.tipo === 'farejou') return [p(nomes(x.alvos), 'it'), h('h1.grito', {}, x.achou ? 'Cheira a lobo' : 'Nenhum lobo'), p(x.achou ? 'Pelo menos um deles é lobo.' : 'Você perdeu o faro para sempre.')]
+  if (x.tipo === 'procurou') return [p(nome(x.alvo), 'it'), h('h1.grito', {}, x.achou ? 'É a Vidente' : 'Não é a Vidente')]
+  return [p('Você espiou pela fresta', 'it'), h('h1.grito', {}, x.achou ? nomes(x.alvos).replace(' e ', ' ou ') : 'Ninguém'), p(x.achou ? 'Um dos dois é lobo.' : 'Não há lobos acordados.')]
 }
 
 // ---------- dia ----------
 function noticias(filtro) {
-  const l = []
-  for (const x of S.jogo.eventos.filter(filtro)) {
-    const quem = x.alvo != null ? nome(x.alvo) : ''
-    if (x.tipo === 'morte') l.push([`${quem} ${{ noite: 'foi achado sem vida ao amanhecer.', cacador: 'morreu junto, levado pelo Caçador.', tiro: 'caiu com o tiro.', voto: 'foi à forca.' }[x.causa]} `, h('span.grito', {}, `Era ${PAPEIS[x.papel].nome}.`)])
-    if (x.tipo === 'ninguemMorreu') l.push('Ninguém morreu esta noite.')
-    if (x.tipo === 'reviveu') l.push(`${quem} voltou à vida.`)
-    if (x.tipo === 'tiro') l.push(`${nome(x.de)} é o Pistoleiro e atirou em ${quem}.`)
-    if (x.tipo === 'prefeito') l.push(`${nome(x.de)} é o Prefeito. O voto dele agora vale dois.`)
-  }
-  return l.map(t => p(t))
+  return S.jogo.eventos.filter(filtro).filter(x => !x.para).map(x => publico(x, nome)).filter(Boolean).map(([t, vermelho]) => p([t, vermelho && h('span.grito', {}, ` ${vermelho}`)]))
 }
 const doDia = x => x.dia === S.jogo.dia && x.quando === 'discussao'
 
@@ -244,6 +289,7 @@ function telaAmanhecer() {
   return [img('vila', 'Xilogravura da vila ao nascer do sol', 'vila'), h('div.corpo', {}, h('h1', {}, `${ordinal(S.jogo.dia, 'o')} dia`), p('Ponha o celular no meio da mesa.', 'it'),
     h('div.duplo', { style: 'font-size:23px;display:flex;flex-direction:column;gap:10px' }, noticias(doDia)),
     p(`Ainda vivem ${idsVivos().length}: ${juntar(idsVivos().map(nome))}.`),
+    p('Durante a conversa, cada um pode pegar o celular para ver seus recados secretos.', 'it'),
     h('div.fim', {}, b(`Abrir a conversa (${S.minutos} min)`, abrirConversa, 'cheio')))]
 }
 
@@ -268,7 +314,7 @@ const abas = ativa => h('nav.abas', { 'aria-label': 'Dia' }, [['discussao', 'Dis
 function telaDiscussao() {
   if (ui.quemDia !== null) return telaPoderDoDia()
   if (ui.abaVoto) return [h('div.faixa', {}, h('h1', {}, 'Votação')), h('div.corpo', {},
-    p(`Cada um dos ${idsVivos().length} vivos pega o celular e vota em segredo. Os votos são lidos juntos, no fim.`),
+    p('Cada pessoa viva pega o celular e vota em segredo. Os votos são lidos juntos, no fim.'),
     p('Vai à forca quem tiver mais votos, com pelo menos metade dos vivos. Empate não condena ninguém.'),
     h('div.fim', {}, b('Encerrar a conversa e votar', abrirVotacao, 'sangue'))), abas('votacao')]
   const parado = !S.relogio.fim, acabou = restante() <= 0
@@ -282,30 +328,31 @@ function telaDiscussao() {
       svg(`<svg class="vela" id="vela" viewBox="0 0 60 214" aria-hidden="true">${vela()}</svg>`)),
     p(`Vivos: ${juntar(idsVivos().map(nome))}.`),
     mortos.length > 0 && p(['Mortos: ', mortos.map((j, k) => [k ? ', ' : '', h('span.morto', {}, j.nome), ` (${PAPEIS[j.papel].nome})`]), '.']),
-    h('div.fim', {}, b('Usar um poder de dia', () => { ui.corria = !!S.relogio.fim; pausar(); ui.quemDia = 'lista'; desenhar(true) }), b('Encerrar a conversa e votar', abrirVotacao, 'sangue'))), abas('discussao')]
+    h('div.fim', {}, b('Ver meus recados ou usar poder', () => { ui.corria = !!S.relogio.fim; pausar(); ui.quemDia = 'lista'; desenhar(true) }), b('Encerrar a conversa e votar', abrirVotacao, 'sangue'))), abas('discussao')]
 }
 
 /** Prefeito e Pistoleiro agem de dia. Qualquer um pode pegar o celular, para não entregar quem tem poder. */
 function telaPoderDoDia() {
   const sair = () => { ui.quemDia = null; fecharPrivado(); if (ui.corria) retomar(); desenhar(true) }
   if (ui.quemDia === 'lista') return [h('div.faixa', {}, h('h1', {}, 'Quem é você?')), h('div.corpo', {},
-    p('A conversa está pausada. O Prefeito e o Pistoleiro agem aqui, mas qualquer um pode entrar para rever o próprio papel ou blefar.'),
+    p('A conversa está pausada. Aqui cada um vê os próprios recados, revê o papel e usa poderes de dia. Entrar não prova nada: dá para blefar.'),
     h('div.lista', {}, idsVivos().map(id => h('button.linha', { type: 'button', onclick: () => { ui.quemDia = id; desenhar(true) } }, nome(id)))),
     h('div.fim', {}, b('Voltar à conversa', sair)))]
   const id = ui.quemDia
   if (!priv.aberto) return telaPasse(id, 'Só você olha agora.')
-  const v = visao(S.jogo, id), a = v.acoes.find(x => x.tipo === 'atirar' || x.tipo === 'revelar')
+  const v = visao(S.jogo, id), a = v.acoes.find(x => x.tipo !== 'marcar')
   const fazer = alvo => {
     agir({ tipo: 'agir', jogador: id, acao: a.tipo, alvo })
-    if (a.tipo === 'atirar') sino(.25)
+    if (a.tipo !== 'revelar') sino(.25)
     if (S.jogo.fase === 'fim') return ir('fim')
     sair()
   }
+  const T = a && ACOES[a.tipo], alvo = priv.alvo ?? null, avisos = recados(v)
   return [h('div.faixa', {}, p(v.nome, 'it'), h('h1', { style: 'font-size:42px' }, PAPEIS[v.papel].nome)), h('div.corpo', {}, p(textoPapel(v.papel)),
-    a?.tipo === 'atirar' && [h('h2', {}, VERBO.atirar[0]), p(`Balas: ${v.recursos.balas}. O tiro é anunciado a todos.`), escolha(a.alvos, priv.alvo, x => { priv.alvo = x; desenhar() })],
-    !a && p(['prefeito', 'pistoleiro'].includes(v.papel) ? 'Você não pode usar seu poder agora.' : 'Este papel não age de dia.', 'it'),
-    h('div.fim', {}, a?.tipo === 'revelar' && b('Revelar a todos que sou o Prefeito', () => fazer(), 'sangue'),
-      a?.tipo === 'atirar' && priv.alvo !== null && b(`Atirar em ${nome(priv.alvo)}`, () => fazer(priv.alvo), 'sangue'), b('Esconder e voltar', sair, 'cheio')))]
+    avisos.length ? avisos.map(t => p(t, 'aviso')) : p('Nenhum recado novo.', 'it'), lacos(v).map(t => p(t)),
+    a?.alvos && [h('h2', {}, T.pergunta), a.tipo === 'atirar' && p(`Balas: ${v.recursos.balas}.`), p(T.nota), escolha(a.alvos, alvo, x => { priv.alvo = x; desenhar() })],
+    h('div.fim', {}, a && !a.alvos && b(T.verbo, () => fazer(), 'sangue'),
+      a?.alvos && alvo !== null && b(`${T.verbo} ${nome(alvo)}`, () => fazer(alvo), 'sangue'), b('Esconder e voltar', sair, 'cheio')))]
 }
 
 function telaVotacao() {
@@ -313,8 +360,9 @@ function telaVotacao() {
   if (!priv.aberto) return telaPasse(id, S.i === 0 ? 'Começa a votação. Cada um vota em segredo.' : `Já ${S.i === 1 ? 'votou 1' : `votaram ${S.i}`} de ${n}.`)
   const votar = alvo => { agir({ tipo: 'votar', jogador: id, alvo }); proximo(apurar) }
   return [h('div.faixa', {}, p(`Só ${nome(id)} olha agora`, 'it'), h('h1', {}, 'Quem vai à forca?')), h('div.corpo', {},
+    recados(visao(S.jogo, id)).map(t => p(t, 'aviso')),
     escolha(idsVivos().filter(x => x !== id), priv.alvo, x => { priv.alvo = x; desenhar() }),
-    h('div.fim', {}, b(priv.alvo === null ? 'Escolha um nome' : `Votar em ${nome(priv.alvo)}`, () => votar(priv.alvo), 'sangue', { disabled: priv.alvo === null }), b('Não voto em ninguém', () => votar(null)),
+    h('div.fim', {}, b(priv.alvo == null ? 'Escolha um nome' : `Votar em ${nome(priv.alvo)}`, () => votar(priv.alvo), 'sangue', { disabled: priv.alvo == null }), b('Não voto em ninguém', () => votar(null)),
       p(`${S.i} de ${n} já votaram. Os votos só são lidos quando todos terminarem.`, 'segredo')))]
 }
 
@@ -322,39 +370,29 @@ function telaSentenca() {
   const ev = S.jogo.eventos.filter(x => x.quando === 'votacao')
   const dia = ev.at(-1).dia, deste = ev.filter(x => x.dia === dia)
   const exec = deste.find(x => x.tipo === 'executado'), sem = deste.find(x => x.tipo === 'semExecucao')
-  const grupos = new Map()
-  for (const x of deste.filter(x => x.tipo === 'voto')) grupos.set(x.alvo, [...(grupos.get(x.alvo) ?? []), x.de])
+  const grupos = new Map(), corvo = S.jogo.eventos.find(x => x.dia === dia && x.tipo === 'corvo')?.alvo
+  const escuro = deste.some(x => x.tipo === 'voto' && x.para)
+  if (!escuro) for (const x of deste.filter(x => x.tipo === 'voto')) grupos.set(x.alvo, [...(grupos.get(x.alvo) ?? []), x.de])
   const peso = l => l.reduce((s, x) => s + pesoDoVoto(S.jogo.jogadores[x]), 0)
   const ordem = [...grupos].sort((a, c) => (a[0] === null) - (c[0] === null) || peso(c[1]) - peso(a[1]))
   return [h('div.faixa', {}, p('A vila decidiu', 'it'), h('h1', {}, exec ? `${nome(exec.alvo)} vai à forca` : 'Ninguém vai à forca')), h('div.corpo', {},
-    h('div', { style: 'font-size:23px' }, exec ? noticias(x => x.dia === dia && x.quando === 'votacao' && x.tipo === 'morte') : p(sem?.empate ? 'A votação empatou.' : 'Nenhum nome juntou metade dos vivos.')),
-    h('div.votos.duplo', {}, ordem.map(([alvo, l]) => p(alvo === null ? `Sem voto: ${juntar(l.map(nome))}.` : `${nome(alvo)}, ${peso(l)} ${peso(l) === 1 ? 'voto' : 'votos'}: ${juntar(l.map(x => nome(x) + (pesoDoVoto(S.jogo.jogadores[x]) > 1 ? ' (vale 2)' : '')))}.`))),
+    h('div', { style: 'font-size:23px' }, sem && p(sem.empate ? 'A votação empatou.' : 'Nenhum nome juntou metade dos vivos.'), noticias(x => x.dia === dia && x.quando === 'votacao' && !['voto', 'executado', 'semExecucao'].includes(x.tipo))),
+    h('div.votos.duplo', {}, escuro && p('As sombras cobriram a praça: ninguém sabe quem votou em quem.'), corvo !== undefined && p(`O Corvo somou dois votos contra ${nome(corvo)}.`), ordem.map(([alvo, l]) => p(alvo === null ? `Sem voto: ${juntar(l.map(nome))}.` : `${nome(alvo)}, ${peso(l)} ${peso(l) === 1 ? 'voto' : 'votos'}: ${juntar(l.map(x => nome(x) + (pesoDoVoto(S.jogo.jogadores[x]) > 1 ? ' (vale 2)' : '')))}.`))),
     h('div.fim', {}, S.jogo.fase === 'fim' ? b('Ver o desfecho', () => ir('fim'), 'cheio') : b('Cai a noite', anoitecer, 'cheio')))]
 }
 
 // ---------- fim ----------
 function telaFim() {
-  const j = S.jogo, titulo = { vila: 'A vila venceu', lobos: 'Os lobos venceram', bobo: 'O Bobo venceu', assassino: 'O Assassino venceu', empate: 'Ninguém venceu' }[j.vencedor]
+  const j = S.jogo, titulo = { vila: 'A vila venceu', lobos: 'Os lobos venceram', casal: 'O casal venceu', zumbi: 'Os Zumbis venceram', bandido: 'Os Bandidos venceram', seita: 'A Seita venceu', empate: 'Ninguém venceu' }[j.vencedor] ?? `O ${PAPEIS[j.vencedor].nome} venceu`
   const crônica = []
   for (let d = 1; d <= j.dia; d++) {
     const l = []
-    for (const x of j.eventos.filter(x => x.dia === d)) {
-      const a = x.alvo != null ? nome(x.alvo) : '', de = x.de != null ? nome(x.de) : ''
-      if (x.tipo === 'visao') l.push(`${de} viu que ${a} ${x.papel ? `é ${PAPEIS[x.papel].nome}` : `tem aura ${AURAS[x.aura]}`}.`)
-      if (x.tipo === 'segredo') l.push({ proteger: `${de} protegeu ${a}.`, imune: `Os lobos atacaram ${a}, que é imune.`, salvo: `${a} foi salvo pelo Médico.`, morte: `${a} foi morto ${{ lobos: 'pelos lobos', assassino: 'pelo Assassino', veneno: 'pelo veneno da Bruxa' }[x.causa]}.` }[x.acao])
-      if (x.tipo === 'pocaoUsada') l.push(`A poção da Bruxa salvou ${a}.`)
-      if (x.tipo === 'virouLobo') l.push(`${de} deixou de ver papéis e virou Lobisomem.`)
-      if (x.tipo === 'reviveu') l.push(`${a} voltou à vida.`)
-      if (x.tipo === 'tiro') l.push(`${de} atirou em ${a}.`)
-      if (x.tipo === 'morte' && x.causa === 'cacador') l.push(`${a} foi levado pelo Caçador.`)
-      if (x.tipo === 'executado') l.push(`A vila enforcou ${a}.`)
-      if (x.tipo === 'semExecucao') l.push('A vila não enforcou ninguém.')
-    }
+    for (const x of j.eventos.filter(x => x.dia === d)) { const t = cronica(x, nome, nomes); if (t) l.push(t) }
     if (l.length) crônica.push(h('h2', { style: 'font-size:26px;margin-top:8px' }, `${ordinal(d, 'a')} noite e dia`), l.map(t => p(t)))
   }
-  return [j.vencedor === 'vila' || j.vencedor === 'empate' ? img('vila', 'Xilogravura da vila', 'vila') : carta(j.vencedor === 'lobos' ? 'lobo' : j.vencedor), h('div.corpo', {},
+  return [j.vencedor === 'vila' || j.vencedor === 'empate' ? img('vila', 'Xilogravura da vila', 'vila') : carta({ lobos: 'lobo', casal: 'cupido' }[j.vencedor] ?? j.vencedor), h('div.corpo', {},
     h('h1.grito', {}, titulo), j.vencedores.length > 0 && p(`${j.vencedores.length > 1 ? 'Vencem' : 'Vence'} ${juntar(j.vencedores.map(nome))}.`),
-    h('div.lista', {}, j.jogadores.map(x => h('div.linha', {}, h(x.vivo ? 'span' : 'span.morto', {}, x.nome), h('small', {}, PAPEIS[x.papelInicial].nome)))),
+    h('div.lista', {}, j.jogadores.map(x => h('div.linha', {}, h(x.vivo ? 'span' : 'span.morto', {}, x.nome), h('small', {}, PAPEIS[x.papelInicial].nome + (x.papel !== x.papelInicial ? `, depois ${PAPEIS[x.papel].nome}` : ''))))),
     h('h2', { style: 'margin-top:12px' }, 'O que ninguém viu'), crônica,
     h('div.fim', {}, b('Jogar de novo, mesma mesa', comecar, 'sangue'), b('Mudar a mesa', () => { S.jogo = null; ir('preparo') })))]
 }
@@ -400,6 +438,9 @@ setInterval(() => {
   if (n && n.textContent !== mmss(falta)) { n.textContent = mmss(falta); document.getElementById('vela').innerHTML = vela() }
 }, 250)
 
+/** Carrega as cartas antes: nenhuma demora a aparecer (o que entregaria um papel raro). */
+function aquecer() { for (const id of ['vila', 'lobo', ...new Set(S.jogo?.composicao ?? [])]) new Image().src = `arte/${id}.png` }
+
 // ---------- desenhar ----------
 const TELAS = { inicio: telaInicio, preparo: telaPreparo, papeis: telaPapel, noite: telaNoite, amanhecer: telaAmanhecer, discussao: telaDiscussao, votacao: telaVotacao, sentenca: telaSentenca, fim: telaFim }
 function desenhar(topo = false) {
@@ -413,4 +454,4 @@ function desenhar(topo = false) {
 }
 if (S.etapa === 'discussao' && !S.relogio) S.relogio = { total: 60, resta: 0, fim: null }
 desenhar(true)
-for (const id of ['vila', ...Object.keys(PAPEIS)]) new Image().src = `arte/${id}.png` // já na memória: nenhuma carta demora a aparecer
+aquecer()

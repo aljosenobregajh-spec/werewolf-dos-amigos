@@ -1,5 +1,5 @@
 // Tela do protótipo (solo). Mostra só visao(estado, EU) e envia ações ao motor.
-import { PAPEIS, OBJETIVO, MIN_JOGADORES, MAX_JOGADORES, MESA_PEQUENA, mesaPadrao, problemasDaMesa, criarPartida, aplicar, aplicarEm, visao, ehLobo } from './motor.js'
+import { PAPEIS, BASICOS, OBJETIVO, MIN_JOGADORES, MAX_JOGADORES, MESA_PEQUENA, mesaPadrao, problemasDaMesa, criarPartida, aplicar, aplicarEm, visao, ehLobo } from './motor.js'
 import { NIVEIS, botsNoite, botsConversam, botsVotam, responder } from './bots.js'
 
 const EU = 0
@@ -57,7 +57,7 @@ function telaPreparo() {
     botao('Começar partida', comecar, { disabled: problemas.length > 0 }),
     el('h2', { textContent: `Personagens: ${usados} de ${n}` }),
     faltam > 0 && botao('Completar com Aldeões', () => mudar([...config.papeis, ...Array(faltam).fill('aldeao')])),
-    Object.entries(PAPEIS).map(([id, p]) => el('div', { className: 'papel' },
+    BASICOS.map(id => [id, PAPEIS[id]]).map(([id, p]) => el('div', { className: 'papel' },
       el('span', {}, `${p.nome} (${{ vila: 'vila', lobos: 'lobos', solo: 'solo' }[p.time]})`, el('small', { textContent: p.texto })),
       botao('−', () => tirar(id), { disabled: !qtd(id), ariaLabel: `Tirar ${p.nome}` }),
       el('b', { textContent: qtd(id) }),

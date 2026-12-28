@@ -1,5 +1,5 @@
 // Bots. Toda decisão parte de visao(): o bot só sabe o que aquele jogador poderia saber.
-import { PAPEIS, ehLobo, visao, aplicarEm, criarRng, embaralhar, vivos } from './motor.js'
+import { PAPEIS, ehLobo, ehMatilha, ehAmeaca, visao, aplicarEm, criarRng, embaralhar, vivos, podeVotar } from './motor.js'
 
 export const NIVEIS = {
   facil: { nome: 'Fácil', ruido: 2.2, mentira: 0.1 },
@@ -7,7 +7,7 @@ export const NIVEIS = {
   dificil: { nome: 'Difícil', ruido: 0.45, mentira: 0.3 },
 }
 
-const perigoso = papel => ehLobo(papel) || papel === 'assassino'
+const perigoso = papel => ehAmeaca(papel)
 const misturar = (...n) => n.reduce((h, x) => Math.imul(h ^ (x + 0x9e3779b9), 0x85ebca6b) ^ (h >>> 13), 0x1234567) >>> 0
 const escolher = (l, rng) => l[Math.floor(rng() * l.length)]
 const maiorPor = (l, f) => l.reduce((m, x) => (m === null || f(x) > f(m) ? x : m), null)
@@ -113,6 +113,14 @@ export function decidirNoite(v, rng, nivel, chave) {
   const r = []
   for (const op of v.acoes) {
     const alvos = op.alvos ?? []
+    if (op.opcoes) { if (rng() < 0.6) r.push({ acao: op.tipo, alvo: escolher(op.opcoes, rng) }); break }
+    if (op.tipo === 'incendiar') { if (rng() < 0.4) return [{ acao: 'incendiar' }]; continue }
+    if (!op.alvos) { if (op.tipo !== 'renunciar' && rng() < 0.4) r.push({ acao: op.tipo }); continue }
+    if (op.n) {
+      if (op.tipo === 'devorar' && rng() < 0.4) continue
+      r.push({ acao: op.tipo, alvo: embaralhar(alvos, rng).slice(0, op.n) })
+      continue
+    }
     if (op.tipo === 'ver') {
       const novos = alvos.filter(i => !a.papel[i] && !a.aura[i])
       if (!novos.length) continue
@@ -135,19 +143,20 @@ export function decidirNoite(v, rng, nivel, chave) {
       // evita gastar ataque em quem já resistiu (imune ou bem protegido)
       const resistiu = new Set(v.eventos.filter(x => x.tipo === 'ataqueFalhou').map(x => x.alvo))
       r.push({ acao: op.tipo, alvo: maiorPor(alvos, i => peso(i) - (resistiu.has(i) ? 3 : 0)) })
-    }
+    } else if (op.tipo === 'executar') { if (a.s[alvos[0]] >= 3) r.push({ acao: 'executar', alvo: alvos[0] }) }
+    else if (op.tipo === 'assombrar' || op.tipo === 'visitar' ? rng() < 0.4 : true) r.push({ acao: op.tipo, alvo: escolher(alvos, rng) })
   }
   return r
 }
 
 /** Ações de dia: tiro e revelação do Prefeito. */
 export function decidirDia(v, rng, nivel, chave) {
-  const op = v.acoes.find(x => x.tipo === 'atirar' || x.tipo === 'revelar')
+  const op = v.acoes.find(x => ['atirar', 'revelar', 'aguaBenta', 'flechar'].includes(x.tipo))
   if (!op) return null
   if (op.tipo === 'revelar') return v.dia >= 2 && rng() < 0.4 ? { acao: 'revelar' } : null
   const a = analisar(v, { ruido: nivel.ruido, chave })
   const alvo = maiorPor(op.alvos, i => a.s[i])
-  return a.s[alvo] >= 5.5 ? { acao: 'atirar', alvo } : null
+  return a.s[alvo] >= 5.5 ? { acao: op.tipo, alvo } : null
 }
 
 /** Falas de uma rodada de conversa. */
@@ -209,13 +218,13 @@ export function decidirFalas(v, rng, nivel, chave) {
 
 /** Em quem votar; null = abstenção. */
 export function decidirVoto(v, rng, nivel, chave) {
-  const vilao = ehLobo(v.papel) || v.papel === 'assassino'
+  const vilao = ehAmeaca(v.papel)
   const a = analisar(v, { ruido: nivel.ruido, chave, publico: vilao })
   const outros = vivosMenosEu(v)
   const votos = Object.values(v.votos)
   const forca = i => a.s[i] + votos.filter(x => x === i).length * (vilao ? 0.8 : 0.4)
   if (v.papel === 'bobo' && rng() < 0.4) return escolher(outros, rng)
-  const parceiros = ehLobo(v.papel) ? outros.filter(i => ehLobo(v.jogadores[i].papel)) : []
+  const parceiros = outros.filter(i => !v.jogadores[i].publico && ehMatilha(v.papel) && ehMatilha(v.jogadores[i].papel))
   // parceiro perdido: às vezes vota junto para não se entregar
   const perdido = parceiros.find(i => a.s[i] >= 5)
   if (perdido !== undefined && outros.length > 4 && rng() < 0.5) return perdido
@@ -265,7 +274,7 @@ export function botsConversam(e, humanos, nivel, rodada = 0) {
 
 /** `parte`: 0 = primeira metade dos bots, 1 = o resto (que já vê os votos anteriores). */
 export function botsVotam(e, humanos, nivel, parte) {
-  const ids = vivos(e).filter(j => !humanos.includes(j.id)).map(j => j.id)
+  const ids = vivos(e).filter(j => podeVotar(e, j) && !humanos.includes(j.id)).map(j => j.id)
   const ordem = embaralhar(ids, criarRng(misturar(e.semente, e.dia, 99)))
   const meio = Math.ceil(ordem.length / 2)
   for (const id of parte === 0 ? ordem.slice(0, meio) : ordem.slice(meio)) {

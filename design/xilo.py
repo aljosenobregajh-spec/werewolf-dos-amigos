@@ -109,6 +109,10 @@ if VAR=='loboVidente':
     for k in range(-4,5):
         t=np.radians(-90+k*17); u=(np.cos(t),np.sin(t)); q=(-u[1],u[0]); r0,r1=64,112
         branco([(c+u[0]*r0+q[0]*7,372+u[1]*r0+q[1]*7),(c+u[0]*r1,372+u[1]*r1),(c+u[0]*r0-q[0]*7,372+u[1]*r0-q[1]*7)])
+if VAR!='capa': # carta: recorte deitado, igual ao das outras
+    tinta=tinta[62:902]; H=840; Y,X=np.mgrid[0:H,0:W].astype(np.float32)
+if VAR=='loboBranco': # negativo dentro do pelo
+    m=nd.binary_dilation(lobo[62:902],iterations=2); tinta[m]=~tinta[m]
 # moldura
 b=16; tinta[:b]=tinta[-b:]=True; tinta[:,:b]=tinta[:,-b:]=True
 tinta[b:b+10,b:-b]=False; tinta[-b-10:-b,b:-b]=False; tinta[b:-b,b:b+10]=False; tinta[b:-b,-b-10:-b]=False

@@ -15,7 +15,7 @@ class G:
         l=d<R-6; s.t[l]=(np.abs((((d+s.n1)/18)%1)-.5)*2<np.clip((d/R-.82)*2,0,.4))[l]
     def r(s,a,b): n=nd.gaussian_filter(s.rs.randn(H,W).astype(np.float32),a); return n/n.std()*b
     def massa(s,m,fase,passo=17,esc=.45,cont=8,halo=9):
-        s.t[nd.binary_dilation(m,iterations=halo)]=False
+        if halo: s.t[nd.binary_dilation(m,iterations=halo)]=False
         l=np.abs((((fase+s.n2)/passo)%1)-.5)*2<esc; s.t[m]=(l|(nd.distance_transform_edt(m)<cont))[m]
     def preto(s,m,h=0):
         if h: s.t[nd.binary_dilation(m,iterations=h)]=False
@@ -114,8 +114,11 @@ def assassino(g):
     g.massa(po((c-34,130),(c+34,130),(c+42,300),(c-42,300)),Y+(X-c)*.6,26,.55); g.massa(el(c,104,54,46),X,17,.5)
     for x,y,k in ((-150,520,1),(150,600,1.15),(-130,680,.8),(140,470,.75)): g.preto(el(c+x,y,24*k)|po((c+x,y-66*k),(c+x+21*k,y-10*k),(c+x-21*k,y-10*k)),6); g.branco(el(c+x-8*k,y+4*k,5*k,9*k))
 F=dict(aldeao=aldeao,vidente=vidente,videnteAura=videnteAura,medico=medico,bruxa=bruxa,cacador=cacador,prefeito=prefeito,medium=medium,pistoleiro=pistoleiro,bobo=bobo,assassino=assassino)
-for i,(k,f) in enumerate(F.items()):
-    if len(sys.argv)>1 and k not in sys.argv[1:]: continue
-    g=G(i+11); f(g); b=16; t=g.t; t[:b]=t[-b:]=True; t[:,:b]=t[:,-b:]=True
+def imprimir(g,k):
+    b=16; t=g.t; t[:b]=t[-b:]=True; t[:,:b]=t[:,-b:]=True
     t[b:b+10,b:-b]=False; t[-b-10:-b,b:-b]=False; t[b:-b,b:b+10]=False; t[b:-b,-b-10:-b]=False
     o=(nd.gaussian_filter(t.astype(np.float32),1.6)+g.r(1.6,.05)+g.r(14,.03)>.5)&~(g.r(2.2,1)>2.8); gravar(o,f'../jogo/arte/{k}.png')
+if __name__=='__main__':
+    for i,(k,f) in enumerate(F.items()):
+        if len(sys.argv)>1 and k not in sys.argv[1:]: continue
+        g=G(i+11); f(g); imprimir(g,k)

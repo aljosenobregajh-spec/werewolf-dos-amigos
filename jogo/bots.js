@@ -134,8 +134,8 @@ export function decidirNoite(v, rng, nivel, chave) {
       if (a.s[alvo] >= 4) r.push({ acao: 'veneno', alvo })
     } else if (op.tipo === 'marcar') r.push({ acao: 'marcar', alvo: maiorPor(alvos, i => a.s[i]) })
     else if (op.tipo === 'reviver') {
-      const alvo = maiorPor(alvos, i => PAPEIS[v.jogadores[i].papel].pontos)
-      if (PAPEIS[v.jogadores[alvo].papel].pontos >= 3 || v.dia >= 4) r.push({ acao: 'reviver', alvo })
+      const alvo = maiorPor(alvos, i => PAPEIS[v.jogadores[i].papel]?.pontos ?? rng())
+      if ((PAPEIS[v.jogadores[alvo].papel]?.pontos ?? 3) >= 3 || v.dia >= 4) r.push({ acao: 'reviver', alvo })
     } else if (op.tipo === 'atacar' || op.tipo === 'matar') {
       // lobos tendem a acompanhar quem da alcateia já votou
       const votos = Object.values(v.votosLobos)
@@ -220,7 +220,7 @@ export function decidirFalas(v, rng, nivel, chave) {
 export function decidirVoto(v, rng, nivel, chave) {
   const vilao = ehAmeaca(v.papel)
   const a = analisar(v, { ruido: nivel.ruido, chave, publico: vilao })
-  const outros = vivosMenosEu(v)
+  const outros = vivosMenosEu(v).filter(i => !v.candidatos || v.candidatos.includes(i))
   const votos = Object.values(v.votos)
   const forca = i => a.s[i] + votos.filter(x => x === i).length * (vilao ? 0.8 : 0.4)
   if (v.papel === 'bobo' && rng() < 0.4) return escolher(outros, rng)

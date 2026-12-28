@@ -1,6 +1,7 @@
 // Regras do jogo. Sem tela, sem rede e sem bots: recebe estado + ação, devolve novo estado.
 
 import { PAPEIS, ehLobo, ehMatilha, ehAmeaca } from './papeis.js'
+import { comRegras } from './regras.js'
 export { PAPEIS, BASICOS, OBJETIVO, objetivo, ehLobo, ehMatilha, ehAmeaca } from './papeis.js'
 
 export const MIN_JOGADORES = 3
@@ -102,14 +103,14 @@ function sortear(e, lista) {
 // ---------- criação ----------
 
 /** `verNaHora`: a Vidente recebe a resposta ao escolher, sem poder trocar (celular passado de mão em mão). */
-export function criarPartida({ nomes, papeis, semente, verNaHora = false }) {
+export function criarPartida({ nomes, papeis, semente, verNaHora = false, regras }) {
   const erros = problemasDaMesa(papeis)
   if (nomes.length !== papeis.length) erros.push('Quantidade de nomes diferente da de papéis.')
   if (erros.length) throw new Error(erros.join(' '))
   const rng = criarRng(semente)
   const sorteados = embaralhar(papeis, rng)
   const e = {
-    semente, verNaHora, rng: rng.posicao(), composicao: [...papeis], fase: 'noite', dia: 1,
+    semente, verNaHora, regras: comRegras(regras), turno: 1, candidatos: null, rng: rng.posicao(), composicao: [...papeis], fase: 'noite', dia: 1,
     jogadores: nomes.map((nome, id) => ({
       id, nome, papel: sorteados[id], papelInicial: sorteados[id], vivo: true, revelado: false,
       pocao: true, veneno: true, balas: 2, atirouNoDia: 0, reviveu: false, marcado: null, protegeu: null,
@@ -160,7 +161,10 @@ function aparencia(e, j) {
   return j.papel
 }
 export const bloqueado = (e, j) => (e.fase !== 'noite' ? null : j.preso === e.dia ? 'preso' : j.pesadelo === e.dia ? 'pesadelo' : null)
-export const podeVotar = (e, j) => j.vivo && !j.semVoto && j.corrompido !== e.dia
+/** No primeiro dia a vila pode ter combinado de só conversar. */
+export const semForcaHoje = e => e.regras.semForca && e.dia === 1
+const noiteSemAtaque = e => e.dia === 1 && (e.regras.noiteCalma || e.jogadores.length <= MESA_PEQUENA)
+export const podeVotar = (e, j) => !semForcaHoje(e) && j.vivo && !j.semVoto && j.corrompido !== e.dia
 
 // ---------- o que cada um pode fazer ----------
 
@@ -170,7 +174,7 @@ export function acoesDisponiveis(e, id) {
   const P = PAPEIS[j.papel]
   if (P.time === 'vila' && e.vilaSemPoder) return []
   const todos = vivos(e).map(x => x.id), outros = todos.filter(x => x !== id)
-  const semAtaque = e.dia === 1 && e.jogadores.length <= MESA_PEQUENA
+  const semAtaque = noiteSemAtaque(e)
   const feitas = e.noite[id] ?? {}
   const a = []
   // extra.n = quantos alvos no máximo; extra.min = no mínimo; extra.opcoes = escolha que não é de pessoas
@@ -193,7 +197,7 @@ export function acoesDisponiveis(e, id) {
       raposa: () => { if (j.faro) investigar('farejar', 'Farejar', outros) },
       menina: () => investigar('espiar', 'Espiar a alcateia', null),
       feiticeira: () => investigar('procurar', 'Perguntar se é a Vidente', outros),
-      medico: () => add('proteger', 'Proteger', outros.filter(x => x !== j.protegeu)),
+      medico: () => add('proteger', 'Proteger', (e.regras.medicoASi ? todos : outros).filter(x => x !== j.protegeu)),
       defensor: () => add('proteger', 'Proteger', todos.filter(x => x !== j.protegeu)),
       guardaCostas: () => add('proteger', 'Proteger', outros),
       valentao: () => { if (j.briga) add('proteger', 'Proteger', outros) },
@@ -210,7 +214,7 @@ export function acoesDisponiveis(e, id) {
       damaVermelha: () => add('visitar', 'Visitar', outros),
       corvo: () => add('marcarVoto', 'Marcar com dois votos', outros),
       atirador: () => { if (j.flechas) add('mirar', 'Mirar em', outros) },
-      medium: () => { if (!j.reviveu) add('reviver', 'Reviver', e.jogadores.filter(x => !x.vivo && PAPEIS[x.papel].time === 'vila').map(x => x.id)) },
+      medium: () => { if (!j.reviveu) add('reviver', 'Reviver', e.jogadores.filter(x => !x.vivo && (e.regras.revelar === 'nada' || PAPEIS[x.papel].time === 'vila')).map(x => x.id)) },
       cupido: () => { if (e.dia === 1) add('casar', 'Unir', todos, { n: 2, min: 2 }) },
       crianca: () => { if (e.dia === 1) add('modelo', 'Escolher como modelo', outros) },
       caoLobo: () => { if (e.dia === 1) add('caminho', 'Escolher o caminho', null, { opcoes: ['lobo'] }) },
@@ -381,13 +385,13 @@ function falar(e, j, fala) {
 function votar(e, j, alvo) {
   if (e.fase !== 'votacao' || !podeVotar(e, j)) throw new Error(`${j.nome} não pode votar agora.`)
   if (alvo == null) { delete e.votos[j.id]; return }
-  if (alvo === j.id || !e.jogadores[alvo]?.vivo) throw new Error('Voto inválido.')
+  if (alvo === j.id || !e.jogadores[alvo]?.vivo || (e.candidatos && !e.candidatos.includes(alvo))) throw new Error('Voto inválido.')
   e.votos[j.id] = alvo
 }
 
 function avancar(e) {
   if (e.fase === 'noite') return resolverNoite(e)
-  if (e.fase === 'discussao') { e.fase = 'votacao'; e.votos = {}; anotar(e, { tipo: 'fase', fase: 'votacao' }); return }
+  if (e.fase === 'discussao') { e.fase = 'votacao'; e.votos = {}; e.turno = 1; e.candidatos = null; anotar(e, { tipo: 'fase', fase: 'votacao' }); return }
   if (e.fase === 'votacao') return resolverVotacao(e)
 }
 
@@ -557,6 +561,7 @@ function resolverNoite(e) {
   for (const [quem, id] of revividos) {
     quem.reviveu = true
     if (J[id].vivo) continue
+    if (PAPEIS[J[id].papel].time !== 'vila') { avisar(e, quem, 'naoReviveu', { alvo: id }); continue }
     Object.assign(J[id], { vivo: true, par: [], seita: null, ferido: 0, mordido: null })
     anotar(e, { tipo: 'reviveu', alvo: id })
   }
@@ -576,11 +581,12 @@ function matar(e, lista) {
     for (const { id, causa, de } of lista) {
       const j = e.jogadores[id]
       if (!j.vivo) continue
-      j.vivo = false; j.revelado = true
+      j.vivo = false
+      if (e.regras.revelar === 'papel') j.revelado = true
       total++
       causas.set(id, causa)
       const publica = ['voto', 'tiro', 'cacador', 'loboJunior', 'agua', 'flecha', 'casal', 'bode', 'ferida', 'corrompido', 'seita'].includes(causa) ? causa : 'noite'
-      anotar(e, { tipo: 'morte', alvo: id, papel: j.papel, causa: publica })
+      anotar(e, { tipo: 'morte', alvo: id, causa: publica, ...(j.revelado ? { papel: j.papel } : e.regras.revelar === 'time' && { time: PAPEIS[j.papel].time }) })
       if (publica === 'noite') anotar(e, { tipo: 'segredo', acao: 'morte', alvo: id, causa, de, para: [] })
       if (['cacador', 'loboJunior'].includes(j.papel) && j.marcado != null && !(j.papel === 'cacador' && e.vilaSemPoder)) cadeia.push({ id: j.marcado, causa: j.papel, de: id })
       for (const par of j.par) cadeia.push({ id: par, causa: 'casal', de: id })
@@ -630,17 +636,28 @@ function ajustarLoboVidente(e) {
 export const pesoDoVoto = j => (j.papel === 'prefeito' && j.revelado ? 2 : 1)
 
 function resolverVotacao(e) {
-  const J = e.jogadores, total = new Map(), escuro = e.sombras === e.dia
-  for (const j of vivos(e)) {
-    if (j.corvo === e.dia) total.set(j.id, (total.get(j.id) ?? 0) + 2)
+  const J = e.jogadores, total = new Map(), escuro = e.sombras === e.dia, forca = !semForcaHoje(e), { turno, candidatos } = e, R = e.regras
+  if (forca) for (const j of vivos(e)) {
+    if (j.corvo === e.dia && (!candidatos || candidatos.includes(j.id))) total.set(j.id, (total.get(j.id) ?? 0) + 2)
     if (!podeVotar(e, j)) continue
     const alvo = e.votos[j.id]
-    anotar(e, { tipo: 'voto', de: j.id, alvo: alvo ?? null, ...(escuro && { para: [] }) })
+    // voto anônimo não fica registrado em lugar nenhum, nem para o fim da partida
+    if (R.voto === 'nomes') anotar(e, { tipo: 'voto', de: j.id, alvo: alvo ?? null, turno, ...(escuro && { para: [] }) })
     if (alvo !== undefined) total.set(alvo, (total.get(alvo) ?? 0) + (escuro && ehMatilha(j.papel) ? 2 : pesoDoVoto(j)))
   }
+  if (forca && R.voto === 'contagem' && !escuro) anotar(e, { tipo: 'contagem', turno, total: [...total].sort((a, b) => b[1] - a[1]) })
   const max = Math.max(0, ...total.values())
-  const lideres = [...total].filter(([, v]) => v === max).map(([id]) => id)
-  if (lideres.length === 1 && max >= vivos(e).length / 2) {
+  let lideres = [...total].filter(([, v]) => v === max).map(([id]) => id)
+  const empate = lideres.length > 1, bode = empate && !e.vilaSemPoder && vivos(e).find(j => j.papel === 'bode')
+  e.votos = {}
+  if (empate && !bode && R.empate === 'segundo' && turno === 1) {
+    e.turno = 2; e.candidatos = lideres.sort((a, b) => a - b)
+    anotar(e, { tipo: 'segundoTurno', alvos: e.candidatos })
+    return
+  }
+  const sorteado = empate && !bode && R.empate === 'sorteio'
+  if (sorteado) { lideres = [sortear(e, lideres)]; anotar(e, { tipo: 'sorteio', alvo: lideres[0] }) }
+  if (lideres.length === 1 && (sorteado || turno === 2 || R.maioria === 'mais' || max >= vivos(e).length / 2)) {
     const alvo = J[lideres[0]], guardiao = vivos(e).find(j => j.papel === 'loboGuardiao' && j.guarda && j.salva === alvo.id)
     if (guardiao) { guardiao.guarda = false; anotar(e, { tipo: 'forcaFalhou', alvo: alvo.id }) }
     else if (alvo.papel === 'principe' && !e.vilaSemPoder) { alvo.revelado = true; anotar(e, { tipo: 'principe', alvo: alvo.id }) }
@@ -648,25 +665,24 @@ function resolverVotacao(e) {
     else {
       const eraBobo = alvo.papel === 'bobo'
       const cacando = vivos(e).filter(j => j.papel === 'recompensas' && j.presa === alvo.id)
-      anotar(e, { tipo: 'executado', alvo: alvo.id, votos: max })
+      anotar(e, { tipo: 'executado', alvo: alvo.id, ...(R.voto !== 'resultado' && !escuro && { votos: max }) })
       matar(e, [{ id: alvo.id, causa: 'voto' }])
       if (eraBobo) return encerrar(e, 'bobo', [alvo.id])
       if (cacando.length) return encerrar(e, 'recompensas', cacando.map(j => j.id))
     }
   } else {
-    const empate = lideres.length > 1, bode = empate && !e.vilaSemPoder && vivos(e).find(j => j.papel === 'bode')
-    anotar(e, { tipo: 'semExecucao', empate })
+    anotar(e, { tipo: 'semExecucao', empate, ...(!forca && { primeiroDia: true }) })
     if (bode) matar(e, [{ id: bode.id, causa: 'bode' }])
   }
   // ao anoitecer: feridos e corrompidos
   matar(e, vivos(e).flatMap(j => (j.ferido === e.dia ? [{ id: j.id, causa: 'ferida' }] : j.corrompido === e.dia ? [{ id: j.id, causa: 'corrompido' }] : [])))
   if (verificarFim(e)) return
-  e.semMorte = e.mortesNoCiclo ? 0 : e.semMorte + 1
+  if (forca) e.semMorte = e.mortesNoCiclo ? 0 : e.semMorte + 1
   e.mortesNoCiclo = 0
   if (e.semMorte >= MAX_CICLOS_SEM_MORTE) return encerrar(e, 'empate', [])
   e.dia++
   e.fase = 'noite'
-  e.votos = {}
+  e.votos = {}; e.turno = 1; e.candidatos = null
   anotar(e, { tipo: 'fase', fase: 'noite' })
 }
 
@@ -724,6 +740,7 @@ export function visao(e, id) {
       id: j.id, nome: j.nome, vivo: j.vivo,
       papel: fim || j.id === id || j.revelado ? j.papel : conhece(eu, j),
       publico: fim || j.revelado,
+      time: j.revelado || fim || (!j.vivo && e.regras.revelar === 'time') ? PAPEIS[j.papel].time : null,
     })),
     eventos: e.eventos.filter(v => fim || !v.para || v.para.includes(id)),
     recursos: { pocao: eu.pocao, veneno: eu.veneno, balas: eu.balas, reviveu: eu.reviveu, marcado: eu.marcado,
@@ -735,7 +752,8 @@ export function visao(e, id) {
     encantados: eu.papel === 'flautista' ? e.jogadores.filter(j => j.vivo && j.encantadoPor.includes(id)).map(j => j.id) : [],
     podeVotar: podeVotar(e, eu),
     escolhas: { ...e.noite[id] },
-    votos: { ...e.votos },
+    votos: e.regras.voto === 'nomes' ? { ...e.votos } : id in e.votos ? { [id]: e.votos[id] } : {},
+    regras: e.regras, turno: e.turno, candidatos: e.candidatos,
     votosLobos: grupo // o que o bando já escolheu nesta noite
       ? Object.fromEntries(e.jogadores.filter(j => j.vivo && meuGrupo(j) && e.noite[j.id]?.[grupo] !== undefined).map(j => [j.id, e.noite[j.id][grupo]]))
       : {},

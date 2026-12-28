@@ -108,11 +108,21 @@ if VAR=='loboVidente':
     g=np.hypot(X-c,Y-372); tinta[g<35]=True; tinta[(g<28)&(g>20)]=False; tinta[np.hypot(X-c-8,Y-364)<6]=False
     for k in range(-4,5):
         t=np.radians(-90+k*17); u=(np.cos(t),np.sin(t)); q=(-u[1],u[0]); r0,r1=64,112
-        branco([(c+u[0]*r0+q[0]*7,372+u[1]*r0+q[1]*7),(c+u[0]*r1,372+u[1]*r1),(c+u[0]*r0-q[0]*7,372+u[1]*r0-q[1]*7)])
-if VAR!='capa': # carta: recorte deitado, igual ao das outras
-    tinta=tinta[62:902]; H=840; Y,X=np.mgrid[0:H,0:W].astype(np.float32)
-if VAR=='loboBranco': # negativo dentro do pelo
-    m=nd.binary_dilation(lobo[62:902],iterations=2); tinta[m]=~tinta[m]
+        preto([(c+u[0]*r0+q[0]*7,372+u[1]*r0+q[1]*7),(c+u[0]*r1,372+u[1]*r1),(c+u[0]*r0-q[0]*7,372+u[1]*r0-q[1]*7)])
+if VAR!='capa': # carta: só a cabeça, com o pescoço rasgado, dentro do mesmo sol das outras
+    m=lobo&(Y<985-ax*.62+26*np.abs(((ax/62)%1)-.5)*2)&(ax<300+18*np.abs(((Y/54)%1)-.5)*2)
+    borda=m&(nd.distance_transform_edt(m)<11)
+    if VAR=='loboBranco': tinta[m]=~tinta[m]
+    if VAR!='loboVidente': tinta[borda]=True
+    else:
+        tinta[borda&(np.hypot(X-c,Y-372)>95)]=True; m|=nd.binary_dilation(((X-c)/76)**2+(np.abs(Y-372)/44)**1.25<1,iterations=12)
+        for k in range(-4,5):
+            t=np.radians(-90+k*17); u=(np.cos(t),np.sin(t)); q=(-u[1],u[0]); m|=poly([(c+u[0]*62+q[0]*8,372+u[1]*62+q[1]*8),(c+u[0]*114,372+u[1]*114),(c+u[0]*62-q[0]*8,372+u[1]*62-q[1]*8)])
+    if VAR=='loboAlfa': m|=nd.binary_dilation(poly(co),iterations=2)|sum(np.hypot(X-x,Y-y)<19 for x,y in ((c-150,176),(c-62,140),(c,118),(c+62,140),(c+150,176))).astype(bool)
+    from personagens import G,imprimir
+    g=G(7)
+    f=lambda z: nd.affine_transform(z.astype(np.float32),np.diag([1.25,1.25]),np.array([100,c-1.25*c]),output_shape=(840,1170),order=1)>.5
+    g.m,g.t=f(m),f(tinta&m); imprimir(g,VAR); sys.exit()
 # moldura
 b=16; tinta[:b]=tinta[-b:]=True; tinta[:,:b]=tinta[:,-b:]=True
 tinta[b:b+10,b:-b]=False; tinta[-b-10:-b,b:-b]=False; tinta[b:-b,b:b+10]=False; tinta[b:-b,-b-10:-b]=False

@@ -70,6 +70,7 @@ export function recado(x, v, N) {
     case 'recrutou': return x.deu ? null : `${N(x.alvo)} não aceitou ser Bandido.`
     case 'converteu': return x.deu ? null : `${N(x.alvo)} não pode ser da Seita.`
     case 'convertido': return `Você foi convertido à Seita de ${N(x.de)}.`
+    case 'naoReviveu': return `${N(x.alvo)} não era da vila e não voltou. Seu poder acabou.`
     case 'casal': return `O Cupido uniu você a ${N(x.alvo)}.`
     case 'encantados': return `Você está sob o encanto da flauta. Encantados: ${N(x.alvos)}.`
     case 'lobosDoentes': return 'A presa estava doente: a alcateia não ataca na próxima noite.'
@@ -83,11 +84,16 @@ const MORTE = {
   tiro: 'caiu com o tiro.', voto: 'foi à forca.', agua: 'morreu com a água benta.', flecha: 'morreu com a flecha.', casal: 'morreu de amor.',
   bode: 'pagou pelo empate.', ferida: 'não resistiu aos ferimentos.', corrompido: 'morreu corrompido.', seita: 'morreu com o Líder da Seita.',
 }
+const TIME = { vila: 'Era da vila.', lobos: 'Era do time dos lobos.', solo: 'Jogava sozinho.' }
+// sem revelar o personagem, a causa não pode entregá-lo
+const DISCRETA = { cacador: 'morreu junto.', loboJunior: 'morreu junto.', seita: 'morreu junto.' }
 /** Notícia que todos ouvem: [texto, destaque]. */
 export function publico(x, nome) {
   const a = x.alvo != null ? nome(x.alvo) : '', de = x.de != null ? nome(x.de) : ''
   switch (x.tipo) {
-    case 'morte': return [`${a} ${MORTE[x.causa]}`, `Era ${P(x.papel)}.`]
+    case 'morte': return [`${a} ${(!x.papel && DISCRETA[x.causa]) || MORTE[x.causa]}`, x.papel ? `Era ${P(x.papel)}.` : TIME[x.time]]
+    case 'segundoTurno': return ['Empate. A vila vota de novo, só entre os empatados.']
+    case 'sorteio': return [`Empate. A sorte apontou ${a}.`]
     case 'ninguemMorreu': return ['Ninguém morreu esta noite.']
     case 'reviveu': return [`${a} voltou à vida.`]
     case 'tiro': return [`${de} é Pistoleiro e atirou em ${a}.`]
@@ -95,7 +101,7 @@ export function publico(x, nome) {
     case 'flecha': return [`${de} é Atirador e disparou em ${a}.`]
     case 'prefeito': return [`${de} é Prefeito. O voto dele agora vale dois.`]
     case 'contou': return [`Antes de morrer, ${de} contou um segredo:`, `${a} é ${P(x.papel)}.`]
-    case 'semPoder': return ['A vila matou o Ancião. Todos os poderes da vila acabaram.']
+    case 'semPoder': return ['A vila matou o Ancião: todos os poderes da vila acabaram.']
     case 'corvo': return [`O Corvo pousou na casa de ${a}: começa a votação com dois votos contra.`]
     case 'corrompido': return [`${a} amanheceu corrompido: hoje não fala, não vota e morre ao anoitecer.`]
     case 'urso': return ['O urso rosnou: há um lobo ao lado do Domador.']
@@ -134,7 +140,7 @@ export function cronica(x, nome, N) {
     case 'executado': return `A vila enforcou ${a}.`
     case 'semExecucao': return 'A vila não enforcou ninguém.'
     case 'morte': return ['noite', 'voto'].includes(x.causa) ? null : `${a} ${MORTE[x.causa]}`
-    case 'reviveu': case 'tiro': case 'agua': case 'flecha': case 'corrompido': case 'forcaFalhou': case 'principe': case 'perdoado': case 'contou': case 'semPoder': return publico(x, nome).join(' ')
+    case 'sorteio': case 'reviveu': case 'tiro': case 'agua': case 'flecha': case 'corrompido': case 'forcaFalhou': case 'principe': case 'perdoado': case 'contou': case 'semPoder': return publico(x, nome).join(' ')
   }
   return null
 }

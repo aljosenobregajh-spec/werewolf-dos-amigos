@@ -2,8 +2,8 @@
 import { criarPartida, mesaPadrao, mesaSurpresa, aplicarEm, somaPontos } from '../jogo/motor.js'
 import { NIVEIS, botsNoite, botsConversam, botsVotam } from '../jogo/bots.js'
 
-export function jogarSozinho(papeis, semente, nivel = NIVEIS.medio, verNaHora = false) {
-  const e = criarPartida({ nomes: papeis.map((_, i) => `B${i}`), papeis, semente, verNaHora })
+export function jogarSozinho(papeis, semente, nivel = NIVEIS.medio, verNaHora = false, regras) {
+  const e = criarPartida({ nomes: papeis.map((_, i) => `B${i}`), papeis, semente, verNaHora, regras })
   let passos = 0
   while (e.fase !== 'fim') {
     if (++passos > 300) throw new Error(`Partida ${semente} não termina`)

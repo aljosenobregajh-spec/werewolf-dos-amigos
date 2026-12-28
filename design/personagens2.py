@@ -1,6 +1,6 @@
 # Segunda leva: 43 gravuras. Usa as mesmas ferramentas de personagens.py.
 import sys, numpy as np
-from personagens import G,po,li,el,arco,olho,raiosc,X,Y,c,imprimir
+from personagens import G,cy,po,li,el,arco,olho,raiosc,X,Y,c,imprimir
 sin,cos,pi=np.sin,np.cos,np.pi
 def esp(p): return [(2*c-x,y) for x,y in p]
 def sim(p): return po(*p,*esp(p)[::-1])           # polígono simétrico: meia forma do topo à base
@@ -130,16 +130,19 @@ def domador(g):
     g.massa(el(c,520,104,92),Y,60,0.); dois(g,el(c+84,370,19),4); doisb(g,el(c+78,363,6)); g.preto(el(c,466,42,28)); m=el(c,556,58,46); g.preto(m); dois(g,po(*R((0,480),(5,480),(5,520),(0,520))),0); doisb(g,po(*R((22,518),(44,524),(34,556))))
     d=np.abs(((X-c)/212)**2+((Y-560)/60)**2-1)<.12; g.t[d&(Y>560)&(np.abs(X-c)<190)]=False
 def crianca(g):
-    for k in range(-6,7): g.massa(po((c+k*26-24,330),(c+k*26+24,330),(c+k*44+sin(k*2)*18,130+abs(k)*20)),X+Y,14,.7,6,4)
-    rosto(g,420,136,150); dois(g,li([(c+46,470),(c+110,452)],8),0); dois(g,li([(c+48,492),(c+112,480)],8),0); m=po(*arco((c-46,506),(c,520),(c+46,506)),*arco((c+46,506),(c,556),(c-46,506))); g.preto(m); doisb(g,po(*R((14,513),(28,510),(21,528))))
-    for l in (-1,1): g.massa(po(*arco((c+l*20,610),(c+l*100,560),(c+l*190,640)),*arco((c+l*190,640),(c+l*90,680),(c+l*20,610))),X*l+Y,14,.5,7,6)
+    for k in range(-8,9): g.massa(po((c+k*20-30,430),(c+k*20+30,430),(c+k*31+sin(k*2)*14,170+abs(k)**1.7*6)),X*.9+Y*.3,15,.75,7,3)
+    rosto(g,440,130,150); g.massa(po(*arco((c-130,410),(c-90,280),(c,290)),*arco((c,290),(c+90,280),(c+130,410)),(c+84,350),(c+44,392),(c+10,346),(c-30,396),(c-66,348)),X+Y*.2,14,.75,7,0)
+    dois(g,li([(c+50,492),(c+108,474)],9),0); dois(g,li([(c+52,514),(c+108,502)],9),0); m=po(*arco((c-48,532),(c,544),(c+48,532)),*arco((c+48,532),(c,584),(c-48,532))); g.preto(m); doisb(g,po(*R((12,540),(28,537),(20,558))))
 def caoLobo(g):
     cabeca(g,0,np.where(X<c,.06,.9)); m=(np.abs(Y-630-((X-c)/14)**2*-.6)<20)&(np.abs(X-c)<100); g.massa(m,X,20,.4,7,6); g.preto(el(c,672,27),6); g.branco(el(c,672,14))
 def ladrao(g):
     g.massa(sim(arco((c,150),(c+190,170),(c+180,470))+[(c+130,690),(c,720)]),np.abs(X-c)*.4+Y,20,.86); g.massa(el(c,430,116,150),Y,60,0.); g.preto(po(*arco((c-128,350),(c,390),(c+128,350)),*arco((c+128,430),(c+60,470),(c,414)),*arco((c,414),(c-60,470),(c-128,430)))); doisb(g,el(c+56,402,27,15)); dois(g,el(c+60,402,9),0)
     g.preto(li(arco((c-40,520),(c+10,540),(c+52,506)),9)); g.preto(li(arco((c-4,440),(c+20,480),(c-10,482)),7))
 def loboJunior(g):
-    cabeca(g,-70,None,.8); d=rad(c,630); g.massa(d<78,Y,60,0.,12,9); g.preto((d<48)&(d>36)); g.preto((np.abs(X-c)<5)&(d<100)&(d>20)); g.preto((np.abs(Y-630)<5)&(d<100)&(d>20)); g.preto(el(c,630,10))
+    for l in (-1,1):
+        g.massa(li([(c-l*190,690),(c+l*190,590)],30),X-Y*l,18,.2,8,7)
+        for x,y in ((-204,674),(-190,712),(204,606),(190,568)): g.massa(el(c+l*x,y,27),Y,60,0.,8,0)
+    cabeca(g,-10,None,.86)
 def loboXama(g):
     cabeca(g,-30,None,.8)
     for l in (-1,1):
@@ -147,9 +150,9 @@ def loboXama(g):
         for k,dx,dy in ((6,-4,-92),(11,58,-34),(15,-44,-44)): x,y=p[k]; g.preto(po((x-9,y+4),(x+9,y+4),(x+l*dx,y+dy)),5)
     for x in (-190,190): g.preto(li([(c+x,430),(c+x,520)],7),4); g.massa(po((c+x,510),(c+x+26,580),(c+x,660),(c+x-26,580)),X+Y,11,.5,6,5)
 def loboPesadelo(g):
-    d=rad(c-10,400); m=(d<250)&(rad(c+110,360)>210); g.massa(m,d,18,.42); g.preto(li(arco((c-190,350),(c-150,376),(c-116,350)),10)); g.preto(li(arco((c-226,470),(c-176,500),(c-120,476)),10)); g.preto(po((c-126,400),(c-84,440),(c-110,446)))
-    for y,x in ((270,-76),(330,-98),(392,-98),(452,-76)): g.massa(po((c+x-10,y-28),(c+x-10,y+28),(c+x+96,y)),Y,60,0.,8,5)
-    for x,y in ((200,240),(230,420),(190,560)): g.preto(li([(c+x-22,y-20),(c+x+22,y-20),(c+x-22,y+22),(c+x+22,y+22)],9),4)
+    cabeca(g,60,None,.9)
+    for l in (-1,1): g.branco(el(c+l*82,428,40,26)); g.preto(li(arco((c+l*48,424),(c+l*84,452),(c+l*118,410)),10)); [g.preto(li([(c+l*x,436),(c+l*(x+7),458)],6)) for x in (68,86,102)]
+    d=rad(c,150); m=(d<74)&(rad(c+34,132)>62); g.massa(m,d,14,.35,8,8)
 def loboSombras(g):
     d=rad(c+40,340); g.massa(d<190,d,20,.1,10); m=po(*R((-210,740),(-190,560),(-120,440),(-60,380),(-70,300),(-40,330),(-20,280),(6,320)),*arco((c+6,320),(c+60,250),(c+130,140)),*R((150,160),(100,270),(140,250),(90,340),(60,400),(70,520),(110,640),(120,740))); g.preto(m,10); g.branco(po(*R((26,322),(52,296),(44,326))))
     for x in (-250,-200,190,240): h=120+abs(x)%70; g.preto(po((c+x-34,740),(c+x,740-h*1.6),(c+x+34,740)),5)
@@ -161,17 +164,23 @@ def loboBerserk(g):
 def loboGuardiao(g):
     escudo(g,1.06,-26,np.full(X.shape,.22)); cabeca(g,-10,None,.72)
 def filhote(g):
-    m=pegada(g,c,440,3.1,10); w=(np.abs((((Y+X*.4+g.n2)/20)%1)-.5)*2>.74); 
-    from scipy import ndimage as nd; g.t[m&w&(nd.distance_transform_edt(m)>13)]=False
+    for l in (-1,1): g.massa(po(*arco((c+l*60,270),(c+l*150,190),(c+l*232,300)),*arco((c+l*232,300),(c+l*236,430),(c+l*170,470)),(c+l*120,340)),Y+X*l*.4,17,.72)
+    g.massa(sim(arco((c,240),(c+170,240),(c+172,430))+arco((c+172,430),(c+160,600),(c,640))),np.abs(X-c)*.8-Y*.3,18,np.clip(.2+np.abs(X-c)/300,.1,.7))
+    g.massa(sim(arco((c,440),(c+110,440),(c+112,530))+arco((c+112,530),(c+90,626),(c,628))),Y,60,0.,8,6)
+    dois(g,el(c+78,392,31,36),5); doisb(g,el(c+68,380,10)); g.preto(el(c,478,36,24)); g.preto(li([(c,500),(c,540)],8)); dois(g,li(arco((c,540),(c+34,570),(c+64,536)),9),0)
+    m=po(*arco((c-24,562),(c-24,620),(c,622)),*arco((c,622),(c+24,620),(c+24,562))); g.massa(m,X-c+8,40,.2,7,3); doisb(g,po(*R((34,556),(52,548),(46,578))))
+    for k in range(-2,3): g.preto(po((c+k*20-12,262),(c+k*20+12,262),(c+k*30,196+abs(k)*18)),4)
 def feiticeira(g):
     g.massa(po(*R((-120,610),(120,610),(170,710),(-170,710))),X,20,.5); g.massa(el(c,612,130,26),X,18,.4); d=rad(c,410); g.massa(d<196,d,18,np.clip((d-120)/110,0,.8)); 
     for k in range(5):
         t=-pi/2+2*pi*k/5; g.preto(po((c+104*cos(t),410+104*sin(t)),(c+44*cos(t+pi/5),410+44*sin(t+pi/5)),(c,410),(c+44*cos(t-pi/5),410+44*sin(t-pi/5))))
     g.branco(el(c,410,20)); g.branco(po(*arco((c-130,330),(c-110,270),(c-50,250)),*arco((c-50,250),(c-96,290),(c-130,330)))); raiosc(g,c,410,215,290,11,-170,-10,10)
 def lacaio(g):
-    g.massa(po(*R((-230,280),(230,280),(230,590),(-230,590))),Y,60,0.,11,10); g.preto(li([(c-226,284),(c,460),(c+226,284)],10)); g.preto(li([(c-226,586),(c-70,410)],8)); g.preto(li([(c+226,586),(c+70,410)],8))
-    d=rad(c,470); g.preto(d<88*(1+.06*sin(ang(c,470,1)*9)),8); g.branco((d<74)&(d>68)); q=el(c,488,26,21)
-    for dx,dy in ((-32,-14),(-12,-32),(12,-32),(32,-14)): q|=el(c+dx,474+dy,10,14)
+    g.massa(sim([(c,220),(c+168,220)]+arco((c+168,220),(c+150,420),(c+172,610))+[(c,610)]),Y,60,0.,10,9)
+    for y in (206,628): g.massa(po(*R((-206,y-32),(206,y-32),(206,y+32),(-206,y+32))),Y+X*.04,14,.5,9,8); dois(g,el(c+206,y,17,34),4); doisb(g,el(c+206,y,7,16))
+    for k in range(5): g.preto(li(arco((c-112,290+k*34),(c-20+k*22,280+k*34),(c+(112 if k<4 else 10),290+k*34)),9))
+    d=rad(c+52,520); g.preto(d<76*(1+.07*sin(ang(c+52,520,1)*8)),8); g.branco((d<62)&(d>56)); q=el(c+52,534,22,18)
+    for dx,dy in ((-27,-12),(-10,-27),(10,-27),(27,-12)): q|=el(c+52+dx,522+dy,8,12)
     g.branco(q)
 def recompensas(g):
     m=po(*R((-170,170),(-60,184),(40,168),(172,180),(164,420),(176,690),(60,676),(-50,694),(-174,680),(-164,430))); g.massa(m,Y,60,0.,10,9); g.preto(po(*R((-124,212),(124,212),(124,248),(-124,248)))); 
@@ -210,10 +219,13 @@ def seita(g):
     g.massa(sim(arco((c,120),(c+170,190),(c+190,470))+[(c+250,740),(c,740)]),np.abs(X-c)*.9+Y*.25,20,.8); g.preto(el(c,390,104,144)); g.branco(el(c,390,104,144)&~el(c,390,96,136)); olho(g,c,390,70,36)
     g.massa(po(*R((-24,600),(24,600),(24,740),(-24,740))),Y,60,0.,8,8); g.preto(po((c,520),(c+17,564),(c,592),(c-17,564)),7)
 def flautista(g):
-    q=lambda p,w:p; u=np.array((.86,-.5)); n=np.array((.5,.86)); P=lambda a,b:(c+u[0]*a+n[0]*b,440+u[1]*a+n[1]*b)
-    g.massa(po(P(-270,-26),P(270,-26),P(270,26),P(-270,26)),(X-c)*u[0]+(Y-440)*u[1],54,.12,10)
-    for k in range(6): g.preto(el(*P(-150+k*62,0),13))
-    for x,y in ((-140,250),(-20,190),(90,600),(200,520)): g.preto(el(c+x,y,24,17)|po((c+x+15,y),(c+x+24,y),(c+x+24,y-96),(c+x+15,y-96))|po((c+x+15,y-96),(c+x+62,y-70),(c+x+58,y-46),(c+x+15,y-70)),6)
+    u=np.array((.86,-.5)); n=np.array((.5,.86)); P=lambda a,b:(c+u[0]*a+n[0]*b,300+u[1]*a+n[1]*b)
+    g.massa(po(P(-270,-27),P(270,-27),P(270,27),P(-270,27)),(X-c)*u[0]+(Y-300)*u[1],54,.12,10)
+    for k in range(6): g.preto(el(*P(-130+k*58,0),12))
+    for x,y,l in ((-120,560,1),(130,600,-1)): # ratos atrás da música
+        g.preto(li(arco((c+x-l*90,y+34),(c+x-l*190,y+50),(c+x-l*170,y-46)),9),5)
+        m=el(c+x,y,98,54)|po((c+x+l*60,y-44),(c+x+l*176,y+14),(c+x+l*150,y+34),(c+x+l*50,y+48)); g.massa(m,X*.5*l+Y,15,.68,8,7)
+        g.massa(el(c+x+l*76,y-44,26),Y,60,.0,8,5); g.branco(el(c+x+l*110,y-10,8)); [g.preto(li([(c+x+l*q,y+46),(c+x+l*(q+16),y+72)],9),3) for q in (-50,50)]
 def macom(g):
     for l in (-1,1): g.massa(li([(c,190),(c+l*150,600)],34),Y,17,.4,8,8); g.preto(po((c+l*140,590),(c+l*172,590),(c+l*172,680)),5)
     g.massa(el(c,186,42),Y,14,.5)

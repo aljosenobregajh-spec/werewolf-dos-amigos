@@ -6,18 +6,22 @@ from saida import gravar
 W,H=1170,840; Y,X=np.mgrid[0:H,0:W].astype(np.float32); c,cy=W/2,420
 class G:
     def __init__(s,sem):
-        s.rs=np.random.RandomState(sem); s.n1=s.r(28,9); s.n2=s.r(6,2.2); s.n3=s.r(60,24)
+        s.fig=None; s.m=np.zeros((H,W),bool); s.rs=np.random.RandomState(sem); s.n1=s.r(28,9); s.n2=s.r(6,2.2); s.n3=s.r(60,24)
         d=np.hypot(X-c,Y-cy); ang=np.arctan2(Y-cy,X-c); R=322; nr=30
         s.t=np.abs((((Y+s.n1*1.5+s.n3*.4)/17)%1)-.5)*2<np.clip(.78-(Y/H)*.3,.1,1)
         ra=np.abs(((ang/(2*np.pi)*nr)%1)-.5)*2; alt=np.where(np.floor(ang/(2*np.pi)*nr)%2==0,190,110)
         z=(d<R+20+alt)&(ra<np.clip(1-(d-R-10)/(alt+10),0,1)*.86); s.t[nd.binary_dilation(z,iterations=6)]=True; s.t[z]=False
         s.t[d<R+26]=True; s.t[d<R+13]=False; s.t[(d<R+3)&(d>R-6)]=True
-        l=d<R-6; s.t[l]=(np.abs((((d+s.n1)/18)%1)-.5)*2<np.clip((d/R-.82)*2,0,.4))[l]
-    def r(s,a,b): n=nd.gaussian_filter(s.rs.randn(H,W).astype(np.float32),a); return n/n.std()*b
+        l=d<R-6; s.t[l]=(np.abs((((d+s.n1)/18)%1)-.5)*2<np.clip((d/R-.9)*3,0,.3))[l]
+        s.fundo=s.t; s.t=np.zeros((H,W),bool)   # a figura é gravada à parte e depois posta dentro do sol
+    def r(s,a,b):
+        n=nd.gaussian_filter(s.rs.randn(H,W).astype(np.float32),a); return n/n.std()*b
     def massa(s,m,fase,passo=17,esc=.45,cont=8,halo=9):
+        s.m|=m
         if halo: s.t[nd.binary_dilation(m,iterations=halo)]=False
         l=np.abs((((fase+s.n2)/passo)%1)-.5)*2<esc; s.t[m]=(l|(nd.distance_transform_edt(m)<cont))[m]
     def preto(s,m,h=0):
+        s.m|=m
         if h: s.t[nd.binary_dilation(m,iterations=h)]=False
         s.t[m]=True
     def branco(s,m): s.t[m]=False
@@ -114,8 +118,22 @@ def assassino(g):
     g.massa(po((c-34,130),(c+34,130),(c+42,300),(c-42,300)),Y+(X-c)*.6,26,.55); g.massa(el(c,104,54,46),X,17,.5)
     for x,y,k in ((-150,520,1),(150,600,1.15),(-130,680,.8),(140,470,.75)): g.preto(el(c+x,y,24*k)|po((c+x,y-66*k),(c+x+21*k,y-10*k),(c+x-21*k,y-10*k)),6); g.branco(el(c+x-8*k,y+4*k,5*k,9*k))
 F=dict(aldeao=aldeao,vidente=vidente,videnteAura=videnteAura,medico=medico,bruxa=bruxa,cacador=cacador,prefeito=prefeito,medium=medium,pistoleiro=pistoleiro,bobo=bobo,assassino=assassino)
+DENTRO=284   # raio máximo da figura; o sol tem 322
+def encaixar(g,k):
+    """Centra a figura e a escala para caber inteira no sol, sem tocar a borda."""
+    ys,xs=np.nonzero(g.m)
+    a=np.linspace(0,2*np.pi,240,endpoint=False); p=np.stack([xs,ys],1).astype(float)
+    p=np.unique(p[[int(np.argmax(p@np.array([np.cos(t),np.sin(t)]))) for t in a]],axis=0)
+    o=p.mean(0)
+    for i in range(1,3000): o+=(p[np.argmax(((p-o)**2).sum(1))]-o)/(i+1)
+    raio=np.sqrt(((p-o)**2).sum(1).max()); e=min(DENTRO/raio,1.3)
+    M=np.diag([1/e,1/e]); des=np.array([o[1],o[0]])-M@np.array([cy,c])
+    f=lambda z: nd.affine_transform(z.astype(np.float32),M,des,order=1)>.5
+    m,t=f(g.m),f(g.t); out=g.fundo.copy(); out[nd.binary_dilation(m,iterations=7)]=False; out[m]=t[m]
+    d=np.hypot(X-c,Y-cy)[m].max(); assert d<=DENTRO+2,(k,d)
+    print(f'{k}: escala {e:.2f}, raio {d:.0f} de 322'); return out
 def imprimir(g,k):
-    b=16; t=g.t; t[:b]=t[-b:]=True; t[:,:b]=t[:,-b:]=True
+    b=16; t=encaixar(g,k); t[:b]=t[-b:]=True; t[:,:b]=t[:,-b:]=True
     t[b:b+10,b:-b]=False; t[-b-10:-b,b:-b]=False; t[b:-b,b:b+10]=False; t[b:-b,-b-10:-b]=False
     o=(nd.gaussian_filter(t.astype(np.float32),1.6)+g.r(1.6,.05)+g.r(14,.03)>.5)&~(g.r(2.2,1)>2.8); gravar(o,f'../jogo/arte/{k}.png')
 if __name__=='__main__':

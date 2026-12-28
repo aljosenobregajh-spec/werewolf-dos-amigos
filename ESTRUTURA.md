@@ -175,6 +175,7 @@ lobisomem/
 ├── jogo/
 │   ├── motor.js     regras puras, sem tela nem rede
 │   ├── papeis.js    os 61 personagens
+│   ├── regras.js    regras da casa, combinadas antes de começar
 │   ├── textos.js    perguntas, recados e notícias
 │   ├── bots.js      decisões, usando apenas a visão do jogador
 │   ├── index.html, app.js, estilo.css   o jogo: um celular só
@@ -219,7 +220,11 @@ No online as telas são as mesmas, sem a passagem: cada um vê a sua no próprio
 
 **Abas durante o dia:** Discussão, Votação e Papéis (consulta das regras de cada personagem).
 
-**Visual:** folheto de xilogravura alemã de 1500 (opção A; as três avaliadas estão em `design/opcoes.png`). Preto sobre papel, vermelho e ocre carimbados. As 61 cartas têm o mesmo tamanho (780×560) e são geradas por `design/personagens.py`, `personagens2.py` e `xilo.py`; a vila, por `xilo2.py`.
+**Preparação em três abas:** Pessoas (na ordem da roda), Personagens e Regras. As regras da casa ficam em `jogo/regras.js`: o que se revela na morte, voto anunciado ou anônimo, maioria, empate, voto obrigatório, primeira noite, primeiro dia, personagens secretos e Médico em si mesmo. Voto anônimo não é gravado, nem para o fim da partida.
+
+**Voltar e Menu:** barra fixa em todas as telas; o Voltar do celular faz o mesmo. Nenhum dos dois reabre a tela secreta de alguém: sempre passa por "Sou Fulano, estou só". A votação aberta sem querer volta à conversa enquanto ninguém votou.
+
+**Visual:** folheto de xilogravura alemã de 1500 (opção A; as três avaliadas estão em `design/opcoes.png`). Preto sobre papel, vermelho e ocre carimbados. As 61 cartas têm o mesmo tamanho (780×560), com a figura sempre inteira dentro do sol (raio máximo 284 de 322, conferido ao gravar), e são geradas por `design/personagens.py`, `personagens2.py` e `xilo.py`; a vila, por `xilo2.py`.
 
 **Cuidados com o segredo**
 - Toda carta tem o mesmo formato e a mesma cor, para não ser reconhecida de longe.

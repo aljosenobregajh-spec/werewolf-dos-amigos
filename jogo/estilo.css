@@ -1,0 +1,59 @@
+:root{color-scheme:light;--papel:#d9d3c3;--tinta:#181310;--sangue:#b8260f;--sol:#e0930f;--fundo:var(--papel);--texto:var(--tinta);--grito:var(--sangue)}
+*{box-sizing:border-box;min-width:0}
+html{background:#0e0b09}
+body{margin:0;font:19px/1.35 'IM Fell DW Pica',Georgia,serif;-webkit-tap-highlight-color:transparent}
+main{position:relative;display:flex;flex-direction:column;min-height:100vh;min-height:100dvh;max-width:480px;margin:0 auto;background:var(--fundo);color:var(--texto)}
+main.noite{--fundo:var(--tinta);--texto:var(--papel);--grito:#ee5a3c}
+h1,h2,.numero{font-family:'Manufacturing Consent','Old English Text MT',serif;font-weight:400;margin:0;line-height:1.02;overflow-wrap:anywhere}
+h1{font-size:52px}h2{font-size:32px}p{margin:0}
+.grito{color:var(--grito)}.it{font-style:italic}
+.corpo{flex:1;display:flex;flex-direction:column;gap:14px;padding:18px 24px 26px}
+.fim{margin-top:auto;display:flex;flex-direction:column;gap:10px;padding-top:8px}
+.faixa{background:var(--tinta);color:var(--papel);padding:22px 24px 20px}
+.noite .faixa{background:var(--papel);color:var(--tinta)}
+/* gravuras: tinta preta transparente sobre papel, com mancha de cor "carimbada" fora de registro */
+.gravura{position:relative;overflow:hidden;background:var(--papel);width:100%}
+.gravura img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.gravura::before{content:'';position:absolute;border-radius:50%;background:var(--cor,var(--sangue));aspect-ratio:1}
+.capa{aspect-ratio:780/640}.capa img{object-position:50% 0}.capa::before{width:57%;left:21.3%;top:11%}
+.vila{aspect-ratio:780/373}.vila::before{width:29%;left:35.4%;top:18%;--cor:var(--sol)}
+.carta{aspect-ratio:780/560}.carta::before{width:55%;left:22.2%;top:12%}
+/* todas as cartas têm o mesmo formato, para ninguém reconhecer o papel de longe */
+.carta.lobos img{object-position:50% 12%}.carta.lobos::before{top:4%}
+/* à noite a carta é negativa: o brilho da tela não entrega quem viu algo */
+.noite .gravura{background:var(--tinta)}.noite .gravura img{filter:invert(1)}.noite .gravura::before{background:#8f1d0c}
+button,input{font:inherit;color:inherit;border-radius:0}
+button{cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--grito);outline-offset:2px}
+.b{min-height:54px;padding:8px 14px;border:2px solid var(--texto);background:transparent;font-size:20px}
+.b.cheio{background:var(--texto);color:var(--fundo)}
+.b.sangue{background:var(--sangue);border-color:var(--sangue);color:#fff}
+.b:disabled{opacity:.45;cursor:default}
+.dupla{display:flex;gap:10px}.dupla>*{flex:1}
+.lista{display:flex;flex-direction:column}
+.linha{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:54px;width:100%;padding:2px 4px;border:0;border-bottom:2px solid var(--texto);background:transparent;text-align:left;font-size:25px;overflow-wrap:anywhere}
+.linha small{font-size:18px;font-style:italic;text-align:right}
+.caixinha{flex:none;width:26px;height:26px;margin-right:8px;border:2px solid var(--texto)}
+.cruz{flex:none;width:42px;height:38px;fill:var(--grito)}
+.morto{text-decoration:line-through;text-decoration-thickness:2px}
+.duplo{border-top:4px double var(--texto);border-bottom:4px double var(--texto);padding:14px 0}
+.relogio{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.numero{font-size:min(31vw,132px);line-height:1;font-variant-numeric:tabular-nums}
+.vela{width:66px;height:216px;flex:none}
+.relogio .b{padding:6px 4px;font-size:18px;white-space:nowrap;min-height:48px}.duplo.relogio{padding:8px 0}
+.abas{position:sticky;bottom:0;display:flex;border-top:4px double var(--texto);background:var(--fundo)}
+.abas button{flex:1;min-height:58px;border:0;background:transparent;font-size:18px}
+.abas [aria-current]{background:var(--texto);color:var(--fundo)}
+.campo{display:flex;gap:10px}.campo input{flex:1;min-height:52px;border:2px solid var(--texto);background:transparent;padding:4px 12px;font-size:21px}
+.passo{flex:none;width:46px;height:46px;border:2px solid var(--texto);background:transparent;font-size:24px;line-height:1;padding:0}
+.passo:disabled{opacity:.3;cursor:default}
+.papelRow{display:grid;grid-template-columns:minmax(0,1fr) 46px 28px 46px;align-items:center;gap:8px;padding:8px 0;border-bottom:2px solid var(--texto)}
+.papelRow b{font-weight:400;font-size:23px;text-align:center}.papelRow span{font-size:22px;line-height:1.15}.papelRow small{display:block;font-size:16px;line-height:1.25;margin-top:2px}
+.aviso{border:2px solid var(--grito);padding:10px 12px}
+.passe{flex:1;display:flex;flex-direction:column;justify-content:center;gap:16px;padding:40px 24px}
+.passe h1{font-size:min(19vw,84px)}
+.segredo{font-size:18px}
+.livro .carta{width:112px;aspect-ratio:780/560;flex:none}.livro .item{display:flex;gap:14px;align-items:flex-start;border-bottom:2px solid var(--texto);padding:12px 0}
+.livro p{font-size:17px}
+.votos p{padding:4px 0}
+@media(max-width:350px){.vela{width:56px}h1{font-size:44px}}

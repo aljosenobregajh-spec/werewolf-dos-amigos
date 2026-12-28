@@ -1,9 +1,10 @@
 # Xilogravura procedural: massas em 1 bit, com sulcos que seguem a forma
+import sys
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage as nd
 W,H=1170,1230
-rs=np.random.RandomState(7)
+rs=np.random.RandomState(7); VAR=sys.argv[1] if len(sys.argv)>1 else 'lobo'
 Y,X=np.mgrid[0:H,0:W].astype(np.float32)
 def ruido(s,a): 
     n=nd.gaussian_filter(rs.randn(H,W).astype(np.float32),s); return n/n.std()*a
@@ -97,6 +98,17 @@ for x,h in [(20,26),(48,38)]: dois(branco,[(c+x-10,842-x*.25),(c+x+10,838-x*.3),
 lingua=[(c,800),(c+20,806),(c+22,838),(c,850)]; 
 # bigodes
 for i in range(3): dois(preto,[(c+74,668+i*18),(c+190,650+i*34),(c+76,674+i*18)])
+if VAR=='loboAlfa':
+    co=[(c-122,330),(c-150,176),(c-84,244),(c-62,140),(c-22,232),(c,118),(c+22,232),(c+62,140),(c+84,244),(c+150,176),(c+122,330),(c+60,346),(c,350),(c-60,346)]
+    m=poly(co); massa(m,X+n2,20,np.where(Y>296,.62,.22),9,10)
+    for x,y in ((c-150,176),(c-62,140),(c,118),(c+62,140),(c+150,176)):
+        g=np.hypot(X-x,Y-y); tinta[g<24]=False; tinta[g<17]=True; tinta[g<8]=False
+if VAR=='loboVidente':
+    e=((X-c)/76)**2+(np.abs(Y-372)/44)**1.25<1; tinta[nd.binary_dilation(e,iterations=12)]=True; tinta[e]=False
+    g=np.hypot(X-c,Y-372); tinta[g<35]=True; tinta[(g<28)&(g>20)]=False; tinta[np.hypot(X-c-8,Y-364)<6]=False
+    for k in range(-4,5):
+        t=np.radians(-90+k*17); u=(np.cos(t),np.sin(t)); q=(-u[1],u[0]); r0,r1=64,112
+        branco([(c+u[0]*r0+q[0]*7,372+u[1]*r0+q[1]*7),(c+u[0]*r1,372+u[1]*r1),(c+u[0]*r0-q[0]*7,372+u[1]*r0-q[1]*7)])
 # moldura
 b=16; tinta[:b]=tinta[-b:]=True; tinta[:,:b]=tinta[:,-b:]=True
 tinta[b:b+10,b:-b]=False; tinta[-b-10:-b,b:-b]=False; tinta[b:-b,b:b+10]=False; tinta[b:-b,-b-10:-b]=False
@@ -104,6 +116,5 @@ tinta[b:b+10,b:-b]=False; tinta[-b-10:-b,b:-b]=False; tinta[b:-b,b:b+10]=False; 
 g=nd.gaussian_filter(tinta.astype(np.float32),1.7)+ruido(1.6,.055)+ruido(14,.03)
 falha=ruido(2.2,1)>2.75
 out=(g>.5)&~falha
-a=np.zeros((H,W,4),np.uint8); a[...,:3]=(24,19,16); a[...,3]=out*255
-Image.fromarray(a).resize((W*2//3*1,H*2//3*1),Image.LANCZOS).save('arte/xilo.png',optimize=True)
-bg=Image.new('RGBA',(W,H),(214,208,192,255)); bg.alpha_composite(Image.fromarray(a)); bg.convert('RGB').resize((780,820),Image.LANCZOS).save('arte/xilo_prev.png')
+from saida import gravar
+gravar(out,f'../jogo/arte/{VAR}.png')

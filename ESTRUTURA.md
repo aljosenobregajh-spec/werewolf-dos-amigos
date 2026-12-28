@@ -158,8 +158,10 @@ lobisomem/
 ├── jogo/
 │   ├── motor.js     regras puras, sem tela nem rede
 │   ├── bots.js      decisões, usando apenas a visão do jogador
-│   ├── app.js       tela do protótipo
-│   └── index.html
+│   ├── index.html, app.js, estilo.css   o jogo: um celular só
+│   ├── solo.html, solo.js               protótipo contra bots
+│   └── arte/        gravuras
+├── design/          scripts que geram as gravuras
 └── testes/          testes das regras e simulador
 ```
 
@@ -198,16 +200,22 @@ No online as telas são as mesmas, sem a passagem: cada um vê a sua no próprio
 
 **Abas durante o dia:** Discussão, Votação e Papéis (consulta das regras de cada personagem).
 
-**Visual:** três opções em avaliação (imagem em `design/opcoes.png`): A, folheto de xilogravura; B, baralho alemão; C, recorte em papel.
+**Visual:** folheto de xilogravura alemã de 1500 (opção A; as três avaliadas estão em `design/opcoes.png`). Preto sobre papel, vermelho e ocre carimbados. As gravuras dos 14 papéis são geradas por `design/personagens.py`, `xilo.py` e `xilo2.py`.
+
+**Cuidados com o segredo**
+- Toda carta tem o mesmo formato e a mesma cor, para não ser reconhecida de longe.
+- À noite todos escolhem um nome na tela, mesmo sem poder.
+- Recarregar a página volta para "Passe o celular", nunca para uma tela secreta.
+- O poder de dia fica numa entrada que qualquer um pode abrir, então dá para blefar.
 
 ## 10. Etapas
 
 | Etapa | Entrega | Situação |
 |---|---|---|
 | 1. Solo com bots | 14 papéis, tela simples | **Protótipo pronto** |
-| 2. Um celular só | "Passe para Fulano", papel escondido entre as passagens, bots opcionais | A fazer |
+| 2. Um celular só | Partida completa, com o visual definitivo | **Pronto para testar com pessoas** |
 | 3. Online | Salas por código, reconexão, bots nas vagas | A fazer |
-| 4. Visual | Design, instalação na tela inicial, uso offline, relógio | A fazer |
+| 4. Instalação | Ícone na tela inicial e uso offline | A fazer |
 | 5. Segunda leva | Mais 16 papéis | A fazer |
 
 ## 11. Catálogo de papéis pesquisados

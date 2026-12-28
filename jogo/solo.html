@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lobisomem protótipo</title>
+<meta name="claude:search" content="Protótipo do jogo de dedução social Lobisomem, em português, parecido com Wolvesville e Werewolf. Uma pessoa joga contra bots em mesas de 3 a 20 jogadores, com noite, conversa e votação. Tela simples, sem design.">
+<style>
+:root{color-scheme:light dark}
+*{box-sizing:border-box}
+body{font:16px/1.45 system-ui,sans-serif;max-width:640px;margin:0 auto;padding:16px}
+h1{font-size:22px;margin:0 0 8px}h2{font-size:17px;margin:20px 0 6px}
+button,select,input{font:inherit;min-height:44px;padding:6px 12px}
+button{margin:0 6px 6px 0}select,input{max-width:100%}
+.p{font-weight:bold}
+.papel{display:flex;align-items:center;gap:8px;border-top:1px solid #8886;padding:4px 0}
+.papel span{flex:1;min-width:0}.papel small{display:block;opacity:.8}.papel button{min-width:44px;margin:0}
+.caixa{border:1px solid #888;padding:10px;margin:10px 0}
+ul{padding-left:20px;margin:4px 0}.morto{text-decoration:line-through;opacity:.65}
+#log p{margin:3px 0;overflow-wrap:anywhere}#log .meu{font-weight:bold}#log h3{font-size:15px;margin:12px 0 2px}
+</style>
+</head>
+<body>
+<div id="tela"><p>Carregando…</p></div>
+<script type="module" src="solo.js"></script>
+</body>
+</html>

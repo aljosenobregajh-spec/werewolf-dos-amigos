@@ -73,6 +73,5 @@ tinta[b:b+10,b:-b]=False; tinta[-b-10:-b,b:-b]=False; tinta[b:-b,b:b+10]=False; 
 g=nd.gaussian_filter(tinta.astype(np.float32),1.7)+ruido(1.6,.055)+ruido(14,.03)
 falha=ruido(2.2,1)>2.75
 out=(g>.5)&~falha
-a=np.zeros((H,W,4),np.uint8); a[...,:3]=(24,19,16); a[...,3]=out*255
-Image.fromarray(a).resize((W*2//3*1,H*2//3*1),Image.LANCZOS).save('arte/vila.png',optimize=True)
-bg=Image.new('RGBA',(W,H),(214,208,192,255)); bg.alpha_composite(Image.fromarray(a)); bg.convert('RGB').resize((780,373),Image.LANCZOS).save('arte/vila_prev.png')
+from saida import gravar
+gravar(out,'../jogo/arte/vila.png')

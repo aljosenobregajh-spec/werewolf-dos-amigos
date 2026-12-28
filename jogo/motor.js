@@ -100,14 +100,15 @@ function sortear(e, lista) {
 
 // ---------- criação ----------
 
-export function criarPartida({ nomes, papeis, semente }) {
+/** `verNaHora`: a Vidente recebe a resposta ao escolher, sem poder trocar (celular passado de mão em mão). */
+export function criarPartida({ nomes, papeis, semente, verNaHora = false }) {
   const erros = problemasDaMesa(papeis)
   if (nomes.length !== papeis.length) erros.push('Quantidade de nomes diferente da de papéis.')
   if (erros.length) throw new Error(erros.join(' '))
   const rng = criarRng(semente)
   const sorteados = embaralhar(papeis, rng)
   const e = {
-    semente, rng: rng.posicao(), composicao: [...papeis], fase: 'noite', dia: 1,
+    semente, verNaHora, rng: rng.posicao(), composicao: [...papeis], fase: 'noite', dia: 1,
     jogadores: nomes.map((nome, id) => ({
       id, nome, papel: sorteados[id], papelInicial: sorteados[id], vivo: true, revelado: false,
       pocao: true, veneno: true, balas: 2, atirouNoDia: 0, reviveu: false, marcado: null, protegeu: null,
@@ -135,8 +136,9 @@ export function acoesDisponiveis(e, id) {
   const a = []
   const add = (tipo, rotulo, alvos) => { if (!alvos || alvos.length) a.push({ tipo, rotulo, alvos: alvos ?? null }) }
   if (e.fase === 'noite') {
-    if (j.papel === 'vidente') add('ver', 'Descobrir o papel de', outros)
-    if (j.papel === 'videnteAura') add('ver', 'Descobrir a aura de', outros)
+    const jaViu = e.verNaHora && e.noite[id]?.ver !== undefined
+    if (j.papel === 'vidente' && !jaViu) add('ver', 'Descobrir o papel de', outros)
+    if (j.papel === 'videnteAura' && !jaViu) add('ver', 'Descobrir a aura de', outros)
     if (j.papel === 'medico') add('proteger', 'Proteger', outros.filter(x => x !== j.protegeu))
     if (j.papel === 'bruxa' && j.pocao) add('pocao', 'Dar a poção de proteção a', outros)
     if (j.papel === 'bruxa' && j.veneno && e.dia > 1) add('veneno', 'Envenenar', outros)
@@ -144,7 +146,7 @@ export function acoesDisponiveis(e, id) {
       add('reviver', 'Reviver', e.jogadores.filter(x => !x.vivo && PAPEIS[x.papel].time === 'vila').map(x => x.id))
     }
     if ((j.papel === 'lobo' || j.papel === 'loboAlfa') && !semAtaque) add('atacar', 'Votar no ataque a', presas)
-    if (j.papel === 'loboVidente') {
+    if (j.papel === 'loboVidente' && !jaViu) {
       add('ver', 'Descobrir o papel de', presas)
       add('renunciar', 'Abrir mão do poder e virar Lobisomem', null)
     }
@@ -206,6 +208,7 @@ function agir(e, j, { acao, alvo }) {
     return
   }
   ;(e.noite[j.id] ??= {})[acao] = alvo
+  if (acao === 'ver' && e.verNaHora) anotarVisao(e, j, e.jogadores[alvo])
 }
 
 function falar(e, j, fala) {
@@ -240,6 +243,11 @@ function avancar(e) {
 
 // ---------- noite ----------
 
+function anotarVisao(e, quem, alvo) {
+  const achado = quem.papel === 'videnteAura' ? { aura: PAPEIS[alvo.papel].aura } : { papel: alvo.papel }
+  anotar(e, { tipo: 'visao', de: quem.id, alvo: alvo.id, ...achado, para: ehLobo(quem.papel) ? idsLobos(e) : [quem.id] })
+}
+
 function resolverNoite(e) {
   const J = e.jogadores
   const escolha = (papel, acao) => vivos(e)
@@ -254,9 +262,9 @@ function resolverNoite(e) {
   const pocoes = new Map(escolha('bruxa', 'pocao').map(({ quem, alvo }) => [alvo.id, quem]))
 
   // investigações: enxergam o estado do início da noite
-  for (const { quem, alvo } of escolha('vidente', 'ver')) anotar(e, { tipo: 'visao', de: quem.id, alvo: alvo.id, papel: alvo.papel, para: [quem.id] })
-  for (const { quem, alvo } of escolha('videnteAura', 'ver')) anotar(e, { tipo: 'visao', de: quem.id, alvo: alvo.id, aura: PAPEIS[alvo.papel].aura, para: [quem.id] })
-  for (const { quem, alvo } of escolha('loboVidente', 'ver')) anotar(e, { tipo: 'visao', de: quem.id, alvo: alvo.id, papel: alvo.papel, para: idsLobos(e) })
+  if (!e.verNaHora) for (const p of ['vidente', 'videnteAura', 'loboVidente']) {
+    for (const { quem, alvo } of escolha(p, 'ver')) anotarVisao(e, quem, alvo)
+  }
 
   // ataques
   const mortes = []

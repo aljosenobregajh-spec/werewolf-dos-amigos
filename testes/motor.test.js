@@ -134,3 +134,13 @@ test('mesas aleatórias terminam sem erro em todos os níveis', () => {
   }
   assert.ok(jogadas > 500, `só ${jogadas}`)
 })
+test('verNaHora: a resposta sai ao escolher, uma vez por noite', () => {
+  const p = ['lobo', 'vidente', 'loboVidente', A, A, A, A, A]
+  let e = mesa(p); e.verNaHora = true
+  e = agir(e, 1, 'ver', 0)
+  assert.equal(visao(e, 1).eventos.find(x => x.tipo === 'visao').papel, 'lobo')
+  assert.throws(() => agir(e, 1, 'ver', 3))
+  e = agir(e, 2, 'ver', 1)
+  assert.throws(() => agir(e, 2, 'renunciar'))
+  assert.equal(seguir(e).eventos.filter(x => x.tipo === 'visao').length, 2)
+})

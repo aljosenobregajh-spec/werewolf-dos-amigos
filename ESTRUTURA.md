@@ -222,6 +222,8 @@ No online as telas são as mesmas, sem a passagem: cada um vê a sua no próprio
 
 **Preparação em três abas:** Pessoas (na ordem da roda), Personagens e Regras. As regras da casa ficam em `jogo/regras.js`: o que se revela na morte, voto anunciado ou anônimo, maioria, empate, voto obrigatório, primeira noite, primeiro dia, personagens secretos e Médico em si mesmo. Voto anônimo não é gravado, nem para o fim da partida.
 
+**Online (`jogo/online.html`):** quem abre a sala recebe um código de 5 letras e um convite. Todos agem ao mesmo tempo, com relógio em cada etapa; ela termina antes se todos confirmarem (na conversa, basta mais da metade). A tela mostra quantos confirmaram, nunca quem. Há conversa escrita da vila, dos lobos à noite e dos mortos, que o Médium ouve e responde sem nome. O servidor manda a cada um só a própria visão. Quem cai volta recarregando a página; se quem conduz cair, outra pessoa assume até ele voltar. Sala parada por 6 horas é apagada.
+
 **Voltar e Menu:** barra fixa em todas as telas; o Voltar do celular faz o mesmo. Nenhum dos dois reabre a tela secreta de alguém: sempre passa por "Sou Fulano, estou só". A votação aberta sem querer volta à conversa enquanto ninguém votou.
 
 **Visual:** folheto de xilogravura alemã de 1500 (opção A; as três avaliadas estão em `design/opcoes.png`). Preto sobre papel, vermelho e ocre carimbados. As 61 cartas têm o mesmo tamanho (780×560), com a figura sempre inteira dentro do sol (raio máximo 284 de 322, conferido ao gravar), e são geradas por `design/personagens.py`, `personagens2.py` e `xilo.py`; a vila, por `xilo2.py`.
@@ -238,7 +240,7 @@ No online as telas são as mesmas, sem a passagem: cada um vê a sua no próprio
 |---|---|---|
 | 1. Solo com bots | 14 papéis, tela simples | **Protótipo pronto** |
 | 2. Um celular só | Partida completa, com o visual definitivo | **Pronto para testar com pessoas** |
-| 3. Online | Salas por código, reconexão, bots nas vagas | A fazer |
+| 3. Online | Salas por código, conversa, reconexão | **Pronto; falta publicar na Cloudflare e testar com pessoas** |
 | 4. Instalação | Ícone na tela inicial e uso offline | A fazer |
 | 5. Todos os personagens | Os outros 47 papéis, com gravura e regras | **Pronto** |
 

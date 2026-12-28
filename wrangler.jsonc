@@ -1,0 +1,10 @@
+// Publicação da versão online na Cloudflare (plano gratuito).
+{
+  "name": "werewolf-dos-amigos",
+  "main": "online/servidor.js",
+  "compatibility_date": "2026-06-01",
+  "assets": { "directory": "./jogo" },
+  "durable_objects": { "bindings": [{ "name": "SALA", "class_name": "Sala" }] },
+  // no plano gratuito, só salas com SQLite
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Sala"] }]
+}

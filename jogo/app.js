@@ -1,16 +1,12 @@
 // Jogo presencial: um celular só, passado de mão em mão. Sem bots; a conversa é de viva voz.
-import { PAPEIS, objetivo, MIN_JOGADORES, MAX_JOGADORES, MESA_PEQUENA, mesaPadrao, mesaSurpresa, problemasDaMesa, criarPartida, aplicar, visao, vivos, ehLobo, ehMatilha, pesoDoVoto, podeVotar, semForcaHoje } from './motor.js'
-import { REGRAS, comRegras, avisosDasRegras } from './regras.js'
-import { ACOES, recado, publico, cronica } from './textos.js'
+import { PAPEIS, objetivo, MIN_JOGADORES, MAX_JOGADORES, MESA_PEQUENA, mesaPadrao, criarPartida, aplicar, visao, vivos, ehLobo, podeVotar, semForcaHoje } from './motor.js'
+import { comRegras } from './regras.js'
+import { ACOES } from './textos.js'
+import { casa, nome, nomes, juntar, ordinal, textoPapel, h, b, p, img, carta, svg, escolha, pendencias, editarPapeis, editarRegras, editarTempo, tempo, lerRegras, lerPapeis, lacos, recados, resposta, noticias, mmss, vela, sobre, apuracao, sentenca, desfecho, sino } from './comum.js'
 
 const CHAVE = 'lobisomem-mesa-1'
-const AURAS = { boa: 'boa', ma: 'má', desconhecida: 'desconhecida' }
-const TIMES = { vila: 'da vila', lobos: 'dos lobos', solo: 'sozinho' }
-const ORD = ['', 'Primeir', 'Segund', 'Terceir', 'Quart', 'Quint', 'Sext', 'Sétim', 'Oitav', 'Non', 'Décim']
-const TEXTO = { // na mesa presencial os mortos estão na sala, então o Médium não tem conversa secreta
-  medium: 'Uma vez por partida, traz de volta à vida alguém da vila.',
-}
-const textoPapel = p => TEXTO[p] ?? PAPEIS[p].texto
+// na mesa presencial os mortos estão na sala, então o Médium não tem conversa secreta
+Object.assign(casa, { jogadores: () => S.jogo.jogadores, som: () => !S.semSom, texto: { medium: 'Uma vez por partida, traz de volta à vida alguém da vila.' } })
 const tela = document.getElementById('tela')
 
 const inicial = () => ({
@@ -27,38 +23,6 @@ try { const s = JSON.parse(localStorage.getItem(CHAVE)); if (s?.etapa) S = { ...
 S.regras = comRegras(S.regras)
 if (S.jogo && !S.jogo.regras) S = { ...S, jogo: null, relogio: null, fila: [], etapa: 'preparo' } // partida de uma versão antiga
 const salvar = () => { try { localStorage.setItem(CHAVE, JSON.stringify(S)) } catch { /* segue sem salvar */ } }
-
-// ---------- elementos ----------
-function h(tag, props = {}, ...filhos) {
-  const [nome, ...classes] = tag.split('.')
-  const n = document.createElement(nome)
-  if (classes.length) n.className = classes.join(' ')
-  for (const [k, v] of Object.entries(props)) if (v !== undefined && v !== false) k in n && !k.includes('-') ? (n[k] = v) : n.setAttribute(k, v)
-  n.append(...filhos.flat(9).filter(x => x != null && x !== false && x !== ''))
-  return n
-}
-const b = (texto, onclick, classe = '', extra = {}) => h(`button.b${classe && '.' + classe}`, { type: 'button', onclick, ...extra }, texto)
-const p = (texto, classe = '') => h(classe ? `p.${classe}` : 'p', {}, texto)
-const img = (arquivo, alt, classe) => h(`div.gravura.${classe}`, {}, h('img', { src: `arte/${arquivo}.png`, alt }))
-const carta = (id, alt = '') => h('div.gravura.carta', {}, h('img', { src: `arte/${id}.png`, alt }))
-const svg = texto => { const t = document.createElement('template'); t.innerHTML = texto; return t.content.firstElementChild }
-const cruz = () => svg('<svg class="cruz" viewBox="0 0 44 40" aria-hidden="true"><path d="M4 6 Q8 2 12 6 Q22 16 38 33 Q41 37 36 38 Q31 38 27 32 Q16 18 4 6Z"/><path d="M39 3 Q42 6 38 10 Q24 22 10 37 Q6 40 4 35 Q4 31 9 27 Q22 16 34 3 Q37 0 39 3Z"/></svg>')
-const nome = id => S.jogo.jogadores[id].nome
-const juntar = l => l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} e ${l.at(-1)}`
-const ordinal = (n, letra) => ORD[n] ? ORD[n] + letra : `${n}${letra === 'a' ? 'ª' : 'º'}`
-
-/** Lista de nomes para escolher `max` pessoas. `atual`: id, lista ou null. */
-const escolha = (ids, atual, mudar, max = 1) => {
-  const l = [atual ?? []].flat()
-  const tocar = id => {
-    if (max === 1) return mudar(l.includes(id) ? null : id)
-    const novo = l.includes(id) ? l.filter(x => x !== id) : [...l, id].slice(-max)
-    mudar(novo.length ? novo : null)
-  }
-  return h('div.lista', {}, ids.map(id => h('button.linha', { type: 'button', 'aria-pressed': String(l.includes(id)), onclick: () => tocar(id) },
-    h('span', {}, nome(id)), l.includes(id) ? cruz() : h('span.caixinha', { 'aria-hidden': 'true' }))))
-}
-const nomes = x => juntar([x].flat().map(nome))
 
 // ---------- mudança de etapa ----------
 function ir(etapa, fila) {
@@ -141,28 +105,22 @@ function telaMenu() {
     h('div.fim', {}, b(jogando ? 'Continuar a partida' : 'Fechar', voltar, 'cheio')))]
 }
 function telaRegras() {
-  const R = S.jogo ? S.jogo.regras : S.regras
-  return [h('div.faixa', {}, S.jogo && p('Combinadas antes de começar', 'it'), h('h1', {}, 'Regras')), h('div.corpo', {}, p(`Conversa: ${tempo()}.`),
-    Object.entries(REGRAS).map(([k, x]) => { const o = x.opcoes.find(o => o[0] === R[k]); return h('div.item', {}, p(`${x.titulo}:`, 'it'), h('h2', { style: 'font-size:27px' }, o[1]), p(o[2])) }),
-    h('div.fim', {}, b('Voltar', voltar, 'cheio')))]
+  return [h('div.faixa', {}, S.jogo && p('Combinadas antes de começar', 'it'), h('h1', {}, 'Regras')), h('div.corpo', {}, p(`Conversa: ${tempo(S.minutos)}.`),
+    lerRegras(S.jogo ? S.jogo.regras : S.regras), h('div.fim', {}, b('Voltar', voltar, 'cheio')))]
 }
 
 // ---------- preparação ----------
-const GRUPOS = [['Vila', 'vila'], ['Lobos', 'lobos'], ['Solitários', 'solo']].map(([t, time]) => [t, Object.keys(PAPEIS).filter(id => PAPEIS[id].time === time)])
-const tempo = () => !S.minutos ? 'sem relógio' : `${S.minutos} ${S.minutos === 1 ? 'minuto' : 'minutos'}`
 const papeisDaMesa = () => S.livre ? S.papeis : S.nomes.length >= MIN_JOGADORES ? mesaPadrao(S.nomes.length) : []
 
 function telaInicio() {
   return [img('capa', 'Xilogravura de um lobo diante da lua cheia', 'capa'), h('div.corpo', {},
     h('h1.grito', { style: 'font-size:min(19vw,86px)' }, 'Lobisomem'),
     p('De dia, a vila conversa e condena. De noite, os lobos escolhem. Um celular basta para a mesa toda.'),
-    h('div.fim', {}, b(S.nomes.length ? 'Montar a mesa' : 'Reunir a vila', () => ir('preparo'), 'cheio'), b('Conhecer os personagens', () => { ui.livro = true; desenhar(true) })))]
+    h('div.fim', {}, b(S.nomes.length ? 'Montar a mesa' : 'Reunir a vila', () => ir('preparo'), 'cheio'), ui.online && b('Jogar online, cada um no seu aparelho', () => { location.href = 'online.html' }), b('Conhecer os personagens', () => { ui.livro = true; desenhar(true) })))]
 }
 
 function telaPreparo() {
-  const n = S.nomes.length, papeis = papeisDaMesa(), dif = n - papeis.length, aba = ui.aba
-  const qtd = x => papeis.filter(y => y === x).length
-  const mudar = l => { S.livre = true; S.papeis = l; desenhar() }
+  const n = S.nomes.length, papeis = papeisDaMesa(), aba = ui.aba
   const juntarNome = () => {
     const campo = document.getElementById('nome'), v = campo.value.trim().replace(/\s+/g, ' ')
     if (!v) return
@@ -172,9 +130,7 @@ function telaPreparo() {
     ui.focoNome = true
     desenhar()
   }
-  const problemas = n < MIN_JOGADORES ? [`Faltam ${MIN_JOGADORES - n} ${MIN_JOGADORES - n === 1 ? 'pessoa' : 'pessoas'} para começar.`]
-    : dif > 0 ? [`Falta escolher ${dif} ${dif === 1 ? 'personagem' : 'personagens'}.`]
-    : dif < 0 ? [`Há ${-dif} ${dif === -1 ? 'personagem' : 'personagens'} a mais. Tire para continuar.`] : problemasDaMesa(papeis)
+  const problemas = pendencias(n, papeis)
   const subir = k => { S.nomes.splice(k - 1, 0, ...S.nomes.splice(k, 1)); desenhar() }
   const gente = () => [h('h2', {}, `Quem joga (${n})`),
     h('form.campo', { onsubmit: ev => { ev.preventDefault(); juntarNome() } },
@@ -184,31 +140,10 @@ function telaPreparo() {
     h('div.lista', {}, S.nomes.map((x, k) => h('div.linha', {}, h('span', { style: 'flex:1' }, x),
       k > 0 && h('button.passo', { type: 'button', 'aria-label': `Subir ${x}`, onclick: () => subir(k) }, '↑'),
       h('button.passo', { type: 'button', 'aria-label': `Tirar ${x}`, onclick: () => { S.nomes.splice(k, 1); ui.aviso = ''; desenhar() } }, '×'))))]
-  const cartas = () => n < MIN_JOGADORES ? p('Junte as pessoas primeiro: a quantidade de personagens é a de jogadores.') : [
-    h('h2', {}, `Personagens (${papeis.length} de ${n})`),
-    p(S.livre ? 'Para trocar, tire um e ponha outro.' : 'Esta é a mesa sugerida para vocês. Para trocar, tire um e ponha outro.'),
-    h('div.dupla', {}, b('Mesa surpresa', () => mudar(mesaSurpresa(n, crypto.getRandomValues(new Uint32Array(1))[0]))), S.livre && b('Voltar à sugerida', () => { S.livre = false; desenhar() })),
-    dif > 0 && b('Completar com Aldeões', () => mudar([...papeis, ...Array(dif).fill('aldeao')])),
-    papeis.length > 0 && p(`Na mesa: ${juntar([...new Set(papeis)].map(id => PAPEIS[id].nome + (qtd(id) > 1 ? ` × ${qtd(id)}` : '')))}.`, 'duplo'),
-    GRUPOS.map(([titulo, ids]) => h('details.grupo', { open: ui.grupos.has(titulo), ontoggle: ev => { ev.target.open ? ui.grupos.add(titulo) : ui.grupos.delete(titulo) } },
-      h('summary', {}, h('span', {}, titulo), h('small', {}, `${papeis.filter(x => ids.includes(x)).length} na mesa, ${ids.length} para escolher`)),
-      ids.map(id => h('div.papelRow', {},
-        h('span', {}, PAPEIS[id].nome, h('small', {}, textoPapel(id))),
-        h('button.passo', { type: 'button', 'aria-label': `Tirar ${PAPEIS[id].nome}`, disabled: !qtd(id), onclick: () => { const l = [...papeis]; l.splice(l.indexOf(id), 1); mudar(l) } }, '−'),
-        h('b', {}, String(qtd(id))),
-        h('button.passo', { type: 'button', 'aria-label': `Pôr ${PAPEIS[id].nome}`, disabled: dif <= 0, onclick: () => { if (papeis.length < n) mudar([...papeis, id]) } }, '+')))))]
-  const trocar = (k, x) => { S.regras = { ...S.regras, [k]: x }; desenhar() }
-  const regras = () => [h('h2', {}, 'Tempo de conversa'),
-    h('div', { style: 'display:flex;align-items:center;gap:14px' },
-      h('button.passo', { type: 'button', 'aria-label': 'Um minuto a menos', disabled: S.minutos <= 0, onclick: () => { S.minutos--; desenhar() } }, '−'),
-      h('span', { style: 'font-size:24px;flex:1;text-align:center' }, tempo()),
-      h('button.passo', { type: 'button', 'aria-label': 'Um minuto a mais', disabled: S.minutos >= 15, onclick: () => { S.minutos++; desenhar() } }, '+')),
-    [...new Set(Object.values(REGRAS).map(x => x.grupo))].map(g => [h('h2', { style: 'margin-top:14px' }, g), Object.entries(REGRAS).filter(([, x]) => x.grupo === g).map(([k, x]) =>
-      h('div.regra', { role: 'group', 'aria-label': x.titulo }, p(x.titulo, 'it'),
-        h('div.opcoes', {}, x.opcoes.map(o => h('button', { type: 'button', 'aria-pressed': String(S.regras[k] === o[0]), onclick: () => trocar(k, o[0]) }, o[1]))),
-        p(x.opcoes.find(o => o[0] === S.regras[k])[2], 'segredo')))]),
-    avisosDasRegras(S.regras, papeis, n).map(t => p(t, 'aviso')),
-    JSON.stringify(S.regras) !== JSON.stringify(comRegras()) && b('Voltar às regras comuns', () => { S.regras = comRegras(); desenhar() })]
+  const mudarPapeis = l => { S.livre = !!l; if (l) S.papeis = l; desenhar() }
+  const cartas = () => editarPapeis({ n, papeis, livre: S.livre, grupos: ui.grupos, mudar: mudarPapeis })
+  const regras = () => [editarTempo(S.minutos, x => { S.minutos = x; desenhar() }),
+    editarRegras({ regras: S.regras, papeis, n, mudar: x => { S.regras = { ...S.regras, ...x }; desenhar() } })]
   const seguinte = { gente: ['Escolher os personagens', 'cartas'], cartas: ['Combinar as regras', 'regras'] }[aba]
   return [h('div.faixa', {}, h('h1', {}, 'A mesa')), h('div.corpo', {}, { gente, cartas, regras }[aba](),
     h('div.fim', {}, problemas.map(x => p(x, 'it')), seguinte && b(seguinte[0], () => { ui.aba = seguinte[1]; desenhar(true) }, '', { disabled: n < MIN_JOGADORES }), b('Sortear os papéis', comecar, 'sangue', { disabled: problemas.length > 0 }))),
@@ -219,34 +154,6 @@ function telaPreparo() {
 function telaPasse(id, motivo, textoBotao) {
   return [h('div.passe', {}, p('Passe o celular para', 'it'), h('h1.grito', {}, nome(id)), p(motivo),
     b(textoBotao ?? `Sou ${nome(id)}, estou só`, () => { priv.aberto = true; desenhar(true) }, 'cheio', { style: 'margin-top:20px;min-height:64px' }))]
-}
-
-/** O que a pessoa sabe sobre os outros, por causa do papel ou do que lhe aconteceu. */
-function lacos(v) {
-  const l = [], outros = v.jogadores.filter(j => j.id !== v.eu && j.papel && (!j.publico || ehMatilha(j.papel)))
-  const lista = outros.filter(j => j.vivo).map(j => `${j.nome} (${PAPEIS[j.papel].nome})`)
-  if (ehMatilha(v.papel)) { const m = v.jogadores.filter(j => j.id !== v.eu && j.vivo && ehMatilha(j.papel)); l.push(m.length ? `Caçam com você: ${juntar(m.map(j => `${j.nome} (${PAPEIS[j.papel].nome})`))}.` : 'Você caça sem companhia.') }
-  else if (v.papel === 'lacaio') l.push(lista.length ? `Os lobos são: ${juntar(lista)}. Eles não sabem quem você é.` : 'Não há lobos vivos.')
-  else if (['macom', 'bandido', 'zumbi'].includes(v.papel) && lista.length) l.push(`Com você: ${juntar(lista)}.`)
-  if (v.par.length) l.push(`Seu par é ${nomes(v.par)}. Se um morrer, o outro morre junto.`)
-  if (v.papel === 'recompensas' && v.presa !== null) l.push(`Seu alvo é ${nome(v.presa)}.`)
-  if (v.papel === 'crianca' && v.modelo !== null) l.push(`Seu modelo é ${nome(v.modelo)}.`)
-  if (v.seita.length) l.push(`Da sua Seita: ${nomes(v.seita)}.`)
-  if (v.lider !== null) l.push(`Você é da Seita de ${nome(v.lider)}. Se o Líder morrer, você morre junto.`)
-  if (v.encantados.length) l.push(`Já encantados: ${nomes(v.encantados)}.`)
-  if (v.oleo.length) l.push(`Já encharcados: ${nomes(v.oleo)}.`)
-  if (v.armadilha !== null) l.push(`Sua armadilha está com ${nome(v.armadilha)}.`)
-  if (v.bomba !== null) l.push(`Sua bomba está com ${nome(v.bomba)}.`)
-  if (v.papel === 'canibal') l.push(`Fome: ${v.recursos.fome}.`)
-  if (v.papel === 'loboPesadelo') l.push(`Pesadelos que restam: ${v.recursos.pesadelos}.`)
-  if (v.papel === 'atirador') l.push(`Flechas: ${v.recursos.flechas}.`)
-  if (v.papel === 'bruxa') l.push(`Resta: ${juntar([v.recursos.pocao && 'a poção', v.recursos.veneno && 'o veneno'].filter(Boolean)) || 'nada'}.`)
-  if (v.semPoder) l.push('O Ancião foi morto pela vila: seu poder acabou.')
-  return l
-}
-/** Avisos secretos recebidos desde a noite anterior. */
-function recados(v) {
-  return v.eventos.filter(x => x.para && x.dia >= v.dia - (v.fase === 'noite' ? 1 : 0)).map(x => recado(x, v, nomes)).filter(Boolean)
 }
 
 function telaPapel() {
@@ -338,49 +245,23 @@ function telaNoite() {
   return linhas
 }
 
-function resposta(x) {
-  if (x.tipo === 'visao') return [p(`${nome(x.alvo)} ${x.papel ? 'é' : 'tem aura'}`, 'it'), h('h1.grito', {}, x.papel ? PAPEIS[x.papel].nome : AURAS[x.aura]),
-    x.aura && p({ boa: 'Parece ser alguém da vila.', ma: 'Parece ser lobo.', desconhecida: 'Pode ser de qualquer lado: vila com poder forte, Lobo Alfa ou solitário.' }[x.aura])]
-  if (x.tipo === 'comparou') return [p(nomes(x.alvos), 'it'), h('h1.grito', {}, x.mesmo ? 'São do mesmo time' : 'São de times diferentes')]
-  if (x.tipo === 'farejou') return [p(nomes(x.alvos), 'it'), h('h1.grito', {}, x.achou ? 'Cheira a lobo' : 'Nenhum lobo'), p(x.achou ? 'Pelo menos um deles é lobo.' : 'Você perdeu o faro para sempre.')]
-  if (x.tipo === 'procurou') return [p(nome(x.alvo), 'it'), h('h1.grito', {}, x.achou ? 'É a Vidente' : 'Não é a Vidente')]
-  return [p('Você espiou pela fresta', 'it'), h('h1.grito', {}, x.achou ? nomes(x.alvos).replace(' e ', ' ou ') : 'Ninguém'), p(x.achou ? 'Um dos dois é lobo.' : 'Não há lobos acordados.')]
-}
-
 // ---------- dia ----------
-function noticias(filtro) {
-  return S.jogo.eventos.filter(filtro).filter(x => !x.para).map(x => publico(x, nome)).filter(Boolean).map(([t, vermelho]) => p([t, vermelho && h('span.grito', {}, ` ${vermelho}`)]))
-}
 const doDia = x => x.dia === S.jogo.dia && x.quando === 'discussao'
 
 function telaAmanhecer() {
   return [img('vila', 'Xilogravura da vila ao nascer do sol', 'vila'), h('div.corpo', {}, h('h1', {}, `${ordinal(S.jogo.dia, 'o')} dia`), p('Ponha o celular no meio da mesa.', 'it'),
-    h('div.duplo', { style: 'font-size:23px;display:flex;flex-direction:column;gap:10px' }, noticias(doDia)),
+    h('div.duplo', { style: 'font-size:23px;display:flex;flex-direction:column;gap:10px' }, noticias(S.jogo, doDia)),
     p(`Ainda vivem ${idsVivos().length}: ${juntar(idsVivos().map(nome))}.`),
     p('Durante a conversa, cada um pode pegar o celular para ver seus recados secretos.', 'it'),
     h('div.fim', {}, b(S.minutos ? `Abrir a conversa (${S.minutos} min)` : 'Abrir a conversa', abrirConversa, 'cheio')))]
 }
 
 const restante = () => { const r = S.relogio; return r?.livre ? 1 : r ? Math.max(0, r.fim ? (r.fim - Date.now()) / 1000 : r.resta) : 0 }
-const mmss = s => { const t = Math.ceil(s); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}` }
 function pausar() { if (!S.relogio || S.relogio.livre) return; S.relogio.resta = restante(); S.relogio.fim = null }
 function retomar() { if (!S.relogio.livre && S.relogio.resta > 0) S.relogio.fim = Date.now() + S.relogio.resta * 1000 }
 
-function vela() {
-  const r = restante(), f = Math.min(1, r / (S.relogio?.total || 1)), topo = 176 - f * 102
-  const chama = r > 0 ? `<g transform="translate(0 ${topo - 74})"><path d="M30 8 Q50 36 40 54 Q34 64 26 60 Q12 52 20 34 Q24 24 30 8Z" fill="#b8260f" stroke="#181310" stroke-width="3.5"/><path d="M30 34 Q36 46 30 54 Q24 48 30 34Z" fill="#d9d3c3"/></g>` : ''
-  let marcas = ''
-  for (let y = 104; y < 190; y += 20) if (y > topo + 8) marcas += `M34 ${y} L46 ${y} `
-  return `<path d="M14 ${topo} L46 ${topo} L46 196 L14 196Z" fill="#d9d3c3" stroke="#181310" stroke-width="4"/>
-    <path d="M14 ${topo} Q10 ${topo + 10} 17 ${topo + 16} Q22 ${topo + 20} 20 ${topo + 8} L30 ${topo + 5} Q34 ${topo + 26} 40 ${topo + 14} L46 ${topo}Z" fill="#181310"/>
-    <path d="${marcas || 'M0 0'}M30 ${topo} L30 ${topo - 14}" fill="none" stroke="#181310" stroke-width="3"/>${chama}<path d="M4 196 L56 196 L48 212 L12 212Z" fill="#181310"/>`
-}
-
 const abas = ativa => h('nav.abas', { 'aria-label': 'Dia' }, [['discussao', 'Discussão'], ['votacao', 'Votação'], ['livro', 'Papéis']].map(([k, t]) =>
   h('button', { type: 'button', 'aria-current': k === ativa ? 'page' : undefined, onclick: () => { ui.livro = k === 'livro'; ui.abaVoto = k === 'votacao'; desenhar(true) } }, t)))
-
-/** O que a mesa sabe de quem morreu, conforme a regra combinada. */
-const sobre = j => j.revelado ? ` (${PAPEIS[j.papel].nome})` : S.jogo.regras.revelar === 'time' ? ` (${{ vila: 'da vila', lobos: 'dos lobos', solo: 'jogava sozinho' }[PAPEIS[j.papel].time]})` : ''
 
 function telaDiscussao() {
   if (ui.quemDia !== null) return telaPoderDoDia()
@@ -392,15 +273,15 @@ function telaDiscussao() {
     h('div.fim', {}, b(encerrar, abrirVotacao, 'sangue'))), abas('votacao')]
   const parado = !S.relogio.fim, acabou = restante() <= 0
   const mortos = S.jogo.jogadores.filter(j => !j.vivo)
-  return [h('div.corpo', {}, h('h1', { style: 'font-size:42px' }, `${ordinal(S.jogo.dia, 'o')} dia`), noticias(doDia),
+  return [h('div.corpo', {}, h('h1', { style: 'font-size:42px' }, `${ordinal(S.jogo.dia, 'o')} dia`), noticias(S.jogo, doDia),
     S.relogio.livre ? p('Sem relógio: a vila conversa até querer votar.', 'duplo') : h('div.duplo.relogio', {}, h('div', {},
       h('div.numero', { id: 'numero', role: 'timer' }, mmss(restante())), h('p.it', { id: 'legenda' }, acabou ? 'A vela apagou.' : parado ? 'Conversa pausada' : 'até a vela apagar'),
       h('div.dupla', { style: 'margin-top:14px' },
         b(parado ? 'Seguir' : 'Pausar', () => { parado ? retomar() : pausar(); desenhar() }, '', { id: 'pausa', disabled: acabou }),
         b('Mais 1 min', () => { const r = S.relogio, corre = !!r.fim || acabou; pausar(); r.resta += 60; r.total = Math.max(r.total, r.resta); if (corre) retomar(); desenhar() }))),
-      svg(`<svg class="vela" id="vela" viewBox="0 0 60 214" aria-hidden="true">${vela()}</svg>`)),
+      svg(`<svg class="vela" id="vela" viewBox="0 0 60 214" aria-hidden="true">${vela(restante(), S.relogio?.total)}</svg>`)),
     p(`Vivos: ${juntar(idsVivos().map(nome))}.`),
-    mortos.length > 0 && p(['Mortos: ', mortos.map((j, k) => [k ? ', ' : '', h('span.morto', {}, j.nome), sobre(j)]), '.']),
+    mortos.length > 0 && p(['Mortos: ', mortos.map((j, k) => [k ? ', ' : '', h('span.morto', {}, j.nome), sobre(j, S.jogo.regras)]), '.']),
     h('div.fim', {}, b('Ver meus recados ou usar poder', () => { ui.corria = !!S.relogio.fim; pausar(); ui.quemDia = 'lista'; desenhar(true) }), b(encerrar, abrirVotacao, 'sangue'))), abas('discussao')]
 }
 
@@ -441,82 +322,35 @@ function telaVotacao() {
       p(`${S.i} de ${n} já votaram. ${{ nomes: 'No fim, todos verão em quem você votou.', contagem: 'Ninguém saberá em quem você votou, só a contagem.', resultado: 'Ninguém saberá em quem você votou.' }[R.voto]}`, 'segredo')))]
 }
 
-/** Os votos de um turno, até onde a regra combinada deixa ver. */
-function apuracao(deste, dia, turno) {
-  const corvo = S.jogo.eventos.find(x => x.dia === dia && x.tipo === 'corvo')?.alvo, voto = S.jogo.regras.voto
-  const l = [], n = x => `${x} ${x === 1 ? 'voto' : 'votos'}`
-  if (S.jogo.eventos.some(x => x.dia === dia && x.tipo === 'sombras')) l.push('As sombras cobriram a praça: ninguém sabe como foram os votos.')
-  else if (voto === 'resultado') l.push('A mesa combinou não mostrar a contagem.')
-  else if (voto === 'contagem') { const t = deste.find(x => x.tipo === 'contagem' && x.turno === turno)?.total ?? []; l.push(...(t.length ? t.map(([a, x]) => `${nome(a)}, ${n(x)}.`) : ['Ninguém recebeu votos.'])) }
-  else {
-    const grupos = new Map(), peso = l => l.reduce((s, x) => s + pesoDoVoto(S.jogo.jogadores[x]), 0)
-    for (const x of deste.filter(x => x.tipo === 'voto' && x.turno === turno)) grupos.set(x.alvo, [...(grupos.get(x.alvo) ?? []), x.de])
-    l.push(...[...grupos].sort((a, c) => (a[0] === null) - (c[0] === null) || peso(c[1]) - peso(a[1])).map(([alvo, l]) => alvo === null ? `Sem voto: ${juntar(l.map(nome))}.` : `${nome(alvo)}, ${n(peso(l))}: ${juntar(l.map(x => nome(x) + (pesoDoVoto(S.jogo.jogadores[x]) > 1 ? ' (vale 2)' : '')))}.`))
-  }
-  if (corvo !== undefined) l.push(`${voto === 'contagem' ? 'Na conta estão os dois votos do Corvo contra' : 'O Corvo somou dois votos contra'} ${nome(corvo)}.`)
-  return h('div.votos.duplo', {}, l.map(t => p(t)))
-}
-
 function telaSegundo() {
   const e = S.jogo
   return [h('div.faixa', {}, p('A votação empatou', 'it'), h('h1', {}, 'Segundo turno')), h('div.corpo', {},
-    h('h1.grito', { style: 'font-size:42px' }, juntar(e.candidatos.map(nome))), apuracao(e.eventos.filter(x => x.dia === e.dia && x.quando === 'votacao'), e.dia, 1),
+    h('h1.grito', { style: 'font-size:42px' }, juntar(e.candidatos.map(nome))), apuracao(e, e.dia, 1),
     p('Cada um pode dizer uma última palavra em sua defesa. Depois, a vila vota só entre eles: vai à forca quem tiver mais votos. Se empatar de novo, ninguém morre.'),
     h('div.fim', {}, b('Votar de novo', votacao, 'sangue')))]
 }
 
 function telaSentenca() {
-  const ev = S.jogo.eventos.filter(x => x.quando === 'votacao')
-  const dia = ev.at(-1).dia, deste = ev.filter(x => x.dia === dia)
-  const exec = deste.find(x => x.tipo === 'executado'), sem = deste.find(x => x.tipo === 'semExecucao')
-  const turno = deste.some(x => x.tipo === 'segundoTurno') ? 2 : 1
-  return [h('div.faixa', {}, p(sem?.primeiroDia ? 'Fim do primeiro dia' : 'A vila decidiu', 'it'), h('h1', {}, exec ? `${nome(exec.alvo)} vai à forca` : 'Ninguém vai à forca')), h('div.corpo', {},
-    h('div', { style: 'font-size:23px' }, sem && p(sem.primeiroDia ? 'Hoje a vila só conversou, como a mesa combinou.' : sem.empate ? 'A votação empatou.' : S.jogo.regras.maioria === 'mais' || turno === 2 ? 'Ninguém recebeu votos.' : 'Nenhum nome juntou metade dos vivos.'),
-      noticias(x => x.dia === dia && x.quando === 'votacao' && !['voto', 'contagem', 'segundoTurno', 'executado', 'semExecucao'].includes(x.tipo))),
-    !sem?.primeiroDia && apuracao(deste, dia, turno),
-    h('div.fim', {}, S.jogo.fase === 'fim' ? b('Ver o desfecho', () => ir('fim'), 'cheio') : b('Cai a noite', anoitecer, 'cheio')))]
+  const [faixa, conteudo] = sentenca(S.jogo)
+  return [faixa, h('div.corpo', {}, conteudo, h('div.fim', {}, S.jogo.fase === 'fim' ? b('Ver o desfecho', () => ir('fim'), 'cheio') : b('Cai a noite', anoitecer, 'cheio')))]
 }
 
 // ---------- fim ----------
 function telaFim() {
-  const j = S.jogo, titulo = { vila: 'A vila venceu', lobos: 'Os lobos venceram', casal: 'O casal venceu', zumbi: 'Os Zumbis venceram', bandido: 'Os Bandidos venceram', seita: 'A Seita venceu', empate: 'Ninguém venceu' }[j.vencedor] ?? `O ${PAPEIS[j.vencedor].nome} venceu`
-  const crônica = []
-  for (let d = 1; d <= j.dia; d++) {
-    const l = []
-    for (const x of j.eventos.filter(x => x.dia === d)) { const t = cronica(x, nome, nomes); if (t) l.push(t) }
-    if (l.length) crônica.push(h('h2', { style: 'font-size:26px;margin-top:8px' }, `${ordinal(d, 'a')} noite e dia`), l.map(t => p(t)))
-  }
-  return [j.vencedor === 'vila' || j.vencedor === 'empate' ? img('vila', 'Xilogravura da vila', 'vila') : carta({ lobos: 'lobo', casal: 'cupido' }[j.vencedor] ?? j.vencedor), h('div.corpo', {},
-    h('h1.grito', {}, titulo), j.vencedores.length > 0 && p(`${j.vencedores.length > 1 ? 'Vencem' : 'Vence'} ${juntar(j.vencedores.map(nome))}.`),
-    h('div.lista', {}, j.jogadores.map(x => h('div.linha', {}, h(x.vivo ? 'span' : 'span.morto', {}, x.nome), h('small', {}, PAPEIS[x.papelInicial].nome + (x.papel !== x.papelInicial ? `, depois ${PAPEIS[x.papel].nome}` : ''))))),
-    h('h2', { style: 'margin-top:12px' }, 'O que ninguém viu'), crônica,
-    h('div.fim', {}, b('Jogar de novo, mesma mesa', comecar, 'sangue'), b('Mudar a mesa ou as regras', () => { S.jogo = null; ir('preparo') })))]
+  const [gravura, conteudo] = desfecho(S.jogo)
+  return [gravura, h('div.corpo', {}, conteudo, h('div.fim', {}, b('Jogar de novo, mesma mesa', comecar, 'sangue'), b('Mudar a mesa ou as regras', () => { S.jogo = null; ir('preparo') })))]
 }
 
 // ---------- livro de papéis ----------
 function telaLivro() {
   const secreta = !!S.jogo?.regras.mesaSecreta && S.etapa !== 'fim', conhecida = S.jogo && !secreta
-  const lista = Object.keys(PAPEIS).filter(x => !conhecida || S.jogo.composicao.includes(x))
   return [h('div.faixa', {}, conhecida && p('Nesta partida', 'it'), h('h1', {}, 'Personagens')), h('div.corpo.livro', {},
     secreta && p('A mesa combinou esconder quais personagens foram sorteados. Aqui estão todos os que existem.', 'aviso'),
-    lista.map(id => h('div.item', {}, carta(id), h('div', {}, h('h2', { style: 'font-size:27px' }, PAPEIS[id].nome + (conhecida ? ` × ${S.jogo.composicao.filter(x => x === id).length}` : '')), p(`Joga ${TIMES[PAPEIS[id].time]}`, 'it'), p(textoPapel(id))))),
+    lerPapeis(conhecida ? S.jogo.composicao : null),
     h('div.fim', {}, b('Voltar', voltar, 'cheio'))), S.etapa === 'discussao' && ui.quemDia === null && abas('livro')]
 }
 
 // ---------- som, tela acesa, relógio ----------
-let audio
-function sino(volume = .5) {
-  if (S.semSom) return
-  try {
-    audio ??= new (window.AudioContext ?? window.webkitAudioContext)()
-    audio.resume()
-    for (const [f, v] of [[392, 1], [784, .5], [1108, .3], [1568, .15]]) {
-      const o = audio.createOscillator(), g = audio.createGain()
-      o.frequency.value = f; g.gain.setValueAtTime(volume * v * .5, audio.currentTime); g.gain.exponentialRampToValueAtTime(.0001, audio.currentTime + 2.6)
-      o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime + 2.7)
-    }
-  } catch { /* sem áudio */ }
-}
 let trava
 async function manterAcesa() { try { if (S.jogo && document.visibilityState === 'visible' && (!trava || trava.released)) trava = await navigator.wakeLock?.request('screen') } catch { /* não permitido */ } }
 document.addEventListener('visibilitychange', manterAcesa)
@@ -531,7 +365,7 @@ setInterval(() => {
     return
   }
   const n = document.getElementById('numero')
-  if (n && n.textContent !== mmss(falta)) { n.textContent = mmss(falta); document.getElementById('vela').innerHTML = vela() }
+  if (n && n.textContent !== mmss(falta)) { n.textContent = mmss(falta); document.getElementById('vela').innerHTML = vela(restante(), S.relogio?.total) }
 }, 250)
 
 /** Carrega as cartas antes: nenhuma demora a aparecer (o que entregaria um papel raro). */
@@ -559,3 +393,5 @@ addEventListener('keydown', ev => { if (ev.key === 'Escape' && (S.etapa !== 'ini
 if (S.etapa === 'discussao' && !S.relogio) S.relogio = { total: 60, resta: 0, fim: null }
 desenhar(true)
 aquecer()
+// o modo online só aparece onde o servidor dele existe
+fetch('/api/vivo').then(r => r.ok && r.json()).then(x => { if (x?.ok) { ui.online = true; if (S.etapa === 'inicio') desenhar() } }).catch(() => {})

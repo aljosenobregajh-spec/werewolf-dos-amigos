@@ -64,3 +64,12 @@ button{cursor:pointer;touch-action:manipulation}
 .regra{display:flex;flex-direction:column;gap:7px;border-bottom:2px solid var(--texto);padding-bottom:12px}
 .opcoes{display:flex;border:2px solid var(--texto)}.opcoes button{flex:1;min-height:50px;padding:5px 6px;border:0;background:transparent;font-size:18px;line-height:1.15}
 .opcoes button+button{border-left:2px solid var(--texto)}.opcoes [aria-pressed=true]{background:var(--texto);color:var(--fundo)}
+.meio{flex:1;display:flex;flex-direction:column}.meio>.corpo,.meio>.passe{flex:1}
+.pe{position:sticky;bottom:0;z-index:2;background:var(--fundo)}.pe .abas{position:static}.pe .abas button{font-size:17px;padding:2px}[hidden]{display:none!important}
+.falar{padding:10px 12px;border-top:2px solid var(--texto)}
+.barra .lugar{min-width:84px;padding:12px 18px;font-size:19px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.queda{background:var(--sangue);color:#fff;padding:8px 18px}
+.convite{display:flex;flex-direction:column;gap:8px;text-align:center}
+.acao{display:flex;flex-direction:column;gap:10px;border-top:4px double var(--texto);padding-top:14px}
+.fala{overflow-wrap:anywhere}.fala b{color:var(--grito);font-weight:400}.fala.reservada{border-left:4px solid var(--grito);padding-left:10px}
+.codigo{font-size:min(17vw,70px);line-height:1.1;letter-spacing:.12em;margin-right:-.12em}

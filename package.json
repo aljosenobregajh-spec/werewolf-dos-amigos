@@ -4,6 +4,11 @@
   "type": "module",
   "scripts": {
     "test": "node --test testes/*.test.js",
-    "simular": "node testes/simular.js"
+    "simular": "node testes/simular.js",
+    "online": "wrangler dev",
+    "teste-online": "node testes/online.cjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4.177.0"
   }
 }

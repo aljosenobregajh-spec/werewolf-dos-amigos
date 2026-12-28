@@ -1,0 +1,9 @@
+{
+  "name": "lobisomem",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test testes/*.test.js",
+    "simular": "node testes/simular.js"
+  }
+}

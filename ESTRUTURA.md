@@ -181,14 +181,24 @@ O protótipo é JavaScript puro, sem etapa de compilação: o GitHub Pages serve
 - No solo, a partida é salva a cada fase.
 - Papel escondido por padrão, com "segure para ver", para ninguém espiar.
 
-## 9. Telas
+## 9. Interface
 
-1. **Início:** Jogar solo, Jogar com amigos (etapa 3), Papéis, Ajustes.
-2. **Preparação:** tamanho da mesa, papéis, dificuldade, tempo.
-3. **Seu papel:** carta com time, aura, poder e condição de vitória.
-4. **Partida:** fase e tempo no alto; grade de jogadores no centro; conversa abaixo; ação na base, ao alcance do polegar.
-5. **Fim:** quem venceu, papéis de todos e linha do tempo do que aconteceu em segredo.
-6. **Enciclopédia:** todos os papéis, consultável durante a partida.
+O jogo real é só entre pessoas. Os bots ficam no protótipo, para testar regras. As falas prontas da seção 7 não existem no jogo real: a conversa é de viva voz.
+
+**Sequência, com um celular só**
+1. **Preparação:** nomes, personagens (nunca mais do que o número de jogadores), tempo da conversa.
+2. **Seu papel:** "Passe para Duda", Duda toca, vê o papel, esconde e passa adiante.
+3. **Noite:** o celular passa por todos os vivos. Quem não tem poder também recebe uma tela, para ninguém descobrir pelo tempo.
+4. **Amanhecer:** quem morreu e qual era o papel.
+5. **Discussão:** cronômetro, pausar, mais 1 minuto, encerrar e votar.
+6. **Votação:** cada um vota em segredo, na sua vez. Os votos aparecem juntos depois do último.
+7. **Resultado** e, no fim, a linha do tempo dos segredos.
+
+No online as telas são as mesmas, sem a passagem: cada um vê a sua no próprio aparelho, e todos votam ao mesmo tempo.
+
+**Abas durante o dia:** Discussão, Votação e Papéis (consulta das regras de cada personagem).
+
+**Visual:** três opções em avaliação (imagem em `design/opcoes.png`): A, folheto de xilogravura; B, baralho alemão; C, recorte em papel.
 
 ## 10. Etapas
 

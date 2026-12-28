@@ -282,12 +282,12 @@ function telaDiscussao() {
       svg(`<svg class="vela" id="vela" viewBox="0 0 60 214" aria-hidden="true">${vela()}</svg>`)),
     p(`Vivos: ${juntar(idsVivos().map(nome))}.`),
     mortos.length > 0 && p(['Mortos: ', mortos.map((j, k) => [k ? ', ' : '', h('span.morto', {}, j.nome), ` (${PAPEIS[j.papel].nome})`]), '.']),
-    h('div.fim', {}, b('Usar um poder de dia', () => { S.relogio.fim && pausar(); ui.quemDia = 'lista'; desenhar(true) }), b('Encerrar a conversa e votar', abrirVotacao, 'sangue'))), abas('discussao')]
+    h('div.fim', {}, b('Usar um poder de dia', () => { ui.corria = !!S.relogio.fim; pausar(); ui.quemDia = 'lista'; desenhar(true) }), b('Encerrar a conversa e votar', abrirVotacao, 'sangue'))), abas('discussao')]
 }
 
 /** Prefeito e Pistoleiro agem de dia. Qualquer um pode pegar o celular, para não entregar quem tem poder. */
 function telaPoderDoDia() {
-  const sair = () => { ui.quemDia = null; fecharPrivado(); retomar(); desenhar(true) }
+  const sair = () => { ui.quemDia = null; fecharPrivado(); if (ui.corria) retomar(); desenhar(true) }
   if (ui.quemDia === 'lista') return [h('div.faixa', {}, h('h1', {}, 'Quem é você?')), h('div.corpo', {},
     p('A conversa está pausada. O Prefeito e o Pistoleiro agem aqui, mas qualquer um pode entrar para rever o próprio papel ou blefar.'),
     h('div.lista', {}, idsVivos().map(id => h('button.linha', { type: 'button', onclick: () => { ui.quemDia = id; desenhar(true) } }, nome(id)))),

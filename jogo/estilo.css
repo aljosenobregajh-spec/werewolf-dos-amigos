@@ -21,7 +21,7 @@ h1{font-size:52px}h2{font-size:32px}p{margin:0}
 /* todas as cartas têm o mesmo formato, para ninguém reconhecer o papel de longe */
 .carta.lobos img{object-position:50% 12%}.carta.lobos::before{top:4%}
 /* à noite a carta é negativa: o brilho da tela não entrega quem viu algo */
-.noite .gravura{background:var(--tinta)}.noite .gravura img{filter:invert(1)}.noite .gravura::before{background:#8f1d0c}
+.noite .gravura{background:var(--tinta)}.noite .gravura img{filter:invert(1) sepia(.5) brightness(.5)}.noite .gravura::before{background:#6d170a}
 button,input{font:inherit;color:inherit;border-radius:0}
 button{cursor:pointer;touch-action:manipulation}
 :focus-visible{outline:3px solid var(--grito);outline-offset:2px}

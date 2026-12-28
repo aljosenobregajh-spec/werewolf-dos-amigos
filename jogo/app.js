@@ -8,7 +8,7 @@ const AURAS = { boa: 'boa', ma: 'má', desconhecida: 'desconhecida' }
 const CHAVE = 'lobisomem-prototipo-1'
 
 const tela = document.getElementById('tela')
-let config = { nome: 'Você', nivel: 'medio', papeis: mesaPadrao(8) }
+let config = { nome: 'Você', nivel: 'medio', total: 8, papeis: mesaPadrao(8) }
 let jogo = null // estado do motor
 let ui = { rodada: 0, papelVisivel: true, aviso: '' }
 
@@ -17,6 +17,7 @@ const salvar = () => { try { localStorage.setItem(CHAVE, JSON.stringify({ config
 try {
   const s = JSON.parse(localStorage.getItem(CHAVE))
   if (s?.config) ({ config, jogo, ui } = s)
+  config.total ??= config.papeis.length // salvos antes do limite por mesa
 } catch { /* nada salvo */ }
 
 // ---------- montagem de elementos ----------
@@ -36,9 +37,10 @@ const nome = id => jogo.jogadores[id].nome
 
 // ---------- preparação ----------
 function telaPreparo() {
-  const n = config.papeis.length
-  const problemas = problemasDaMesa(config.papeis)
+  const n = config.total, usados = config.papeis.length, faltam = n - usados
+  const problemas = faltam ? [`Falta escolher ${faltam} ${faltam === 1 ? 'personagem' : 'personagens'}.`] : problemasDaMesa(config.papeis)
   const mudar = papeis => { config.papeis = papeis; desenhar() }
+  const mudarTotal = t => { config.total = t; mudar(mesaPadrao(t)) }
   const qtd = p => config.papeis.filter(x => x === p).length
   const tirar = p => { const l = [...config.papeis]; l.splice(l.indexOf(p), 1); mudar(l) }
   return [
@@ -47,18 +49,19 @@ function telaPreparo() {
     el('p', {}, el('label', {}, 'Seu nome: ', el('input', { id: 'nome', value: config.nome, maxLength: 16, oninput: ev => { config.nome = ev.target.value; salvar() } }))),
     el('p', {}, el('label', {}, 'Bots: ', seletor(Object.entries(NIVEIS).map(([k, x]) => [k, x.nome]), config.nivel, v => { config.nivel = v; salvar() }))),
     el('h2', { textContent: `Jogadores: ${n}, contando você` }),
-    botao('−1', () => mudar(mesaPadrao(n - 1)), { disabled: n <= MIN_JOGADORES, ariaLabel: 'Um jogador a menos' }),
-    botao('+1', () => mudar(mesaPadrao(n + 1)), { disabled: n >= MAX_JOGADORES, ariaLabel: 'Um jogador a mais' }),
-    botao('Restaurar mesa recomendada', () => mudar(mesaPadrao(Math.min(MAX_JOGADORES, Math.max(MIN_JOGADORES, n))))),
-    el('p', {}, 'Ao mudar o número de jogadores, a mesa recomendada é refeita. Abaixo você troca os papéis como quiser.'),
+    botao('−1', () => mudarTotal(n - 1), { disabled: n <= MIN_JOGADORES, ariaLabel: 'Um jogador a menos' }),
+    botao('+1', () => mudarTotal(n + 1), { disabled: n >= MAX_JOGADORES, ariaLabel: 'Um jogador a mais' }),
+    botao('Restaurar mesa recomendada', () => mudarTotal(n)),
+    el('p', {}, 'Ao mudar o número de jogadores, a mesa recomendada é refeita. Para trocar um personagem, tire um (−) e coloque outro (+).'),
     problemas.map(t => el('p', { className: 'p', textContent: t })),
     botao('Começar partida', comecar, { disabled: problemas.length > 0 }),
-    el('h2', { textContent: 'Papéis na mesa' }),
+    el('h2', { textContent: `Personagens: ${usados} de ${n}` }),
+    faltam > 0 && botao('Completar com Aldeões', () => mudar([...config.papeis, ...Array(faltam).fill('aldeao')])),
     Object.entries(PAPEIS).map(([id, p]) => el('div', { className: 'papel' },
       el('span', {}, `${p.nome} (${{ vila: 'vila', lobos: 'lobos', solo: 'solo' }[p.time]})`, el('small', { textContent: p.texto })),
       botao('−', () => tirar(id), { disabled: !qtd(id), ariaLabel: `Tirar ${p.nome}` }),
       el('b', { textContent: qtd(id) }),
-      botao('+', () => mudar([...config.papeis, id]), { disabled: n >= MAX_JOGADORES, ariaLabel: `Adicionar ${p.nome}` }))),
+      botao('+', () => { if (config.papeis.length < config.total) mudar([...config.papeis, id]) }, { disabled: faltam <= 0, ariaLabel: `Adicionar ${p.nome}` }))),
   ]
 }
 

@@ -241,7 +241,7 @@ No online as telas são as mesmas, sem a passagem: cada um vê a sua no próprio
 | 1. Solo com bots | 14 papéis, tela simples | **Protótipo pronto** |
 | 2. Um celular só | Partida completa, com o visual definitivo | **Pronto para testar com pessoas** |
 | 3. Online | Salas por código, conversa, reconexão | **Pronto; falta publicar na Cloudflare e testar com pessoas** |
-| 4. Instalação | Ícone na tela inicial e uso offline | A fazer |
+| 4. Instalação | Ícone na tela inicial e uso sem internet | **Pronto; falta testar em celulares de verdade** |
 | 5. Todos os personagens | Os outros 47 papéis, com gravura e regras | **Pronto** |
 
 ## 11. Catálogo de papéis pesquisados

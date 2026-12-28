@@ -2,6 +2,7 @@
 import { PAPEIS, objetivo, MIN_JOGADORES } from './motor.js'
 import { ACOES } from './textos.js'
 import { casa, nome, nomes, juntar, ordinal, textoPapel, h, b, p, img, carta, escolha, pendencias, editarPapeis, editarRegras, editarTempo, tempo, lerRegras, lerPapeis, lacos, recados, resposta, noticias, mmss, sobre, apuracao, sentenca, desfecho, sino } from './comum.js'
+import { prepararApp } from './instalar.js'
 
 const tela = document.getElementById('tela')
 const ler = k => { try { return localStorage.getItem('lobisomem-' + k) } catch { return null } }
@@ -317,3 +318,4 @@ function desenhar(subir = false) {
 if (sala && ler('sala') === sala && ler('nome')) { dentro = true; ligar() }
 else if (!sala && ler('sala') && ler('nome')) abrirSala(ler('sala'))
 desenhar(true)
+prepararApp({ livre: () => !dentro && !document.getElementById('nome')?.matches(':focus'), mudou: () => {} })

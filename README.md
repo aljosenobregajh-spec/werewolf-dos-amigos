@@ -11,6 +11,12 @@ O modo online precisa de um servidor, que guarda os papéis em segredo. Ele roda
 3. Mantenha o nome `werewolf-dos-amigos` (precisa ser igual ao de `wrangler.jsonc`), deixe o comando de build vazio e o de publicação em `npx wrangler deploy`.
 4. Publique. O endereço termina em `.workers.dev`. Cada envio para `main` atualiza o site.
 
+## Instalar no celular
+
+Abra o endereço do site no celular e toque em **Instalar no celular**, na tela inicial: o jogo mostra os passos para o aparelho. Depois de instalado, o modo de um celular só funciona sem internet. O online precisa dela.
+
+Ao mudar qualquer arquivo de `jogo/`, rode `npm run app` antes de enviar: é o que faz os celulares receberem a versão nova. `npm test` avisa se você esquecer.
+
 ## Rodar no computador
 
 Para os dois modos, com o servidor local:

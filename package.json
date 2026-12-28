@@ -5,7 +5,9 @@
   "scripts": {
     "test": "node --test testes/*.test.js",
     "simular": "node testes/simular.js",
+    "app": "node design/aplicativo.mjs",
     "online": "wrangler dev",
+    "teste-app": "node testes/aplicativo.cjs",
     "teste-online": "node testes/online.cjs"
   },
   "devDependencies": {

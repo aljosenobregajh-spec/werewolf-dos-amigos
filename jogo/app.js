@@ -3,6 +3,7 @@ import { PAPEIS, objetivo, MIN_JOGADORES, MAX_JOGADORES, MESA_PEQUENA, mesaPadra
 import { comRegras } from './regras.js'
 import { ACOES } from './textos.js'
 import { casa, nome, nomes, juntar, ordinal, textoPapel, h, b, p, img, carta, svg, escolha, pendencias, editarPapeis, editarRegras, editarTempo, tempo, lerRegras, lerPapeis, lacos, recados, resposta, noticias, mmss, vela, sobre, apuracao, sentenca, desfecho, sino } from './comum.js'
+import { instalado, prepararApp, telaInstalar } from './instalar.js'
 
 const CHAVE = 'lobisomem-mesa-1'
 // na mesa presencial os mortos estão na sala, então o Médium não tem conversa secreta
@@ -70,6 +71,7 @@ function apurar() { S.desfazer = null; agir({ tipo: 'avancar' }); ir(S.jogo.fase
 function volta() {
   if (ui.menu) return ['Fechar', () => { ui.menu = false; ui.confirmaSair = false }]
   if (ui.verRegras) return ['Voltar', () => { ui.verRegras = false }]
+  if (ui.instalar) return ['Voltar', () => { ui.instalar = false }]
   if (ui.livro) return ['Voltar', () => { ui.livro = false }]
   const e = S.etapa
   if (e === 'preparo') return ui.aba === 'gente' ? ['Início', () => ir('inicio')] : ['Voltar', () => { ui.aba = ui.aba === 'regras' ? 'cartas' : 'gente' }]
@@ -116,7 +118,7 @@ function telaInicio() {
   return [img('capa', 'Xilogravura de um lobo diante da lua cheia', 'capa'), h('div.corpo', {},
     h('h1.grito', { style: 'font-size:min(19vw,86px)' }, 'Lobisomem'),
     p('De dia, a vila conversa e condena. De noite, os lobos escolhem. Um celular basta para a mesa toda.'),
-    h('div.fim', {}, b(S.nomes.length ? 'Montar a mesa' : 'Reunir a vila', () => ir('preparo'), 'cheio'), ui.online && b('Jogar online, cada um no seu aparelho', () => { location.href = 'online.html' }), b('Conhecer os personagens', () => { ui.livro = true; desenhar(true) })))]
+    h('div.fim', {}, b(S.nomes.length ? 'Montar a mesa' : 'Reunir a vila', () => ir('preparo'), 'cheio'), ui.online && b('Jogar online, cada um no seu aparelho', () => { location.href = 'online.html' }), !instalado() && b('Instalar no celular', () => { ui.instalar = true; desenhar(true) }), b('Conhecer os personagens', () => { ui.livro = true; desenhar(true) })))]
 }
 
 function telaPreparo() {
@@ -377,8 +379,8 @@ function desenhar(topo = false) {
   if (S.etapa !== 'discussao') ui.abaVoto = false
   const y = scrollY
   tela.className = S.etapa === 'noite' ? 'noite' : ''
-  const conteudo = ui.menu ? telaMenu() : ui.verRegras ? telaRegras() : ui.livro ? telaLivro() : TELAS[S.etapa]()
-  const solta = S.etapa === 'inicio' && !ui.livro && !ui.menu && !ui.verRegras
+  const conteudo = ui.menu ? telaMenu() : ui.verRegras ? telaRegras() : ui.instalar ? telaInstalar(voltar) : ui.livro ? telaLivro() : TELAS[S.etapa]()
+  const solta = S.etapa === 'inicio' && !ui.instalar && !ui.livro && !ui.menu && !ui.verRegras
   tela.replaceChildren(...[!solta && barra(), conteudo].flat(9).filter(Boolean))
   if (!solta) segurarVoltar()
   if (ui.focoNome) { ui.focoNome = false; document.getElementById('nome')?.focus() }
@@ -387,11 +389,12 @@ function desenhar(topo = false) {
 }
 // o Voltar do celular (e o Esc no computador) faz o mesmo que o da tela, em vez de sair do jogo
 function segurarVoltar() { try { if (!history.state?.lobisomem) history.pushState({ lobisomem: 1 }, '') } catch { /* sem histórico */ } }
-addEventListener('popstate', () => { if (S.etapa !== 'inicio' || ui.livro || ui.menu || ui.verRegras) voltar() })
-addEventListener('keydown', ev => { if (ev.key === 'Escape' && (S.etapa !== 'inicio' || ui.livro || ui.menu)) voltar() })
+addEventListener('popstate', () => { if (S.etapa !== 'inicio' || ui.livro || ui.menu || ui.verRegras || ui.instalar) voltar() })
+addEventListener('keydown', ev => { if (ev.key === 'Escape' && (S.etapa !== 'inicio' || ui.livro || ui.menu || ui.instalar)) voltar() })
 
 if (S.etapa === 'discussao' && !S.relogio) S.relogio = { total: 60, resta: 0, fim: null }
 desenhar(true)
 aquecer()
 // o modo online só aparece onde o servidor dele existe
 fetch('/api/vivo').then(r => r.ok && r.json()).then(x => { if (x?.ok) { ui.online = true; if (S.etapa === 'inicio') desenhar() } }).catch(() => {})
+prepararApp({ livre: () => S.etapa === 'inicio', mudou: () => { if (S.etapa === 'inicio') desenhar() } })
